@@ -1,0 +1,7 @@
+{
+  "subagent_name": "Packeteer tester",
+  "entries": [
+    "Confirmed expertise/packet/packet.json contains an empty top-level object ({}) and is valid JSON.",
+    "For JSON inspections, use parser-based validation and report the exact file and top-level type."
+  ]
+}
