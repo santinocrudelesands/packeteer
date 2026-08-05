@@ -1,3 +1,4 @@
 graphiti-core
+neo4j
 watchdog
 python-dotenv

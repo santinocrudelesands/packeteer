@@ -8,6 +8,7 @@ INSTRUCTIONS="$(cat "$SUBAGENT_ROOT/.pi/agents/testing-system.md")"
 
 cd "$SUBAGENT_ROOT"
 exec pi \
+  --print \
   --no-session \
   --name "Packeteer tester" \
   --no-extensions \

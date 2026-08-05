@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,6 +28,14 @@ from watchdog.observers import Observer
 
 load_dotenv()
 IRFS_FILE = Path(os.getenv("IRFS_DIR", "/workspace/irfs")) / "IRFS.json"
+# Persist successful forwards so restarting the watcher cannot ingest the same
+# complete IRFS document as a new Graphiti episode.
+FORWARDED_DIGESTS_FILE = Path(
+    os.getenv(
+        "IRFS_FORWARDED_DIGESTS_FILE",
+        str(Path(__file__).resolve().parent / ".irfs-forwarded-digests.json"),
+    )
+)
 
 
 def read_irfs():
@@ -84,21 +93,42 @@ async def send_to_graphiti(data):
 
 class IRFSHandler(FileSystemEventHandler):
     def __init__(self):
-        self.last_digest = None
+        self._thread_lock = threading.Lock()
+        self.forwarded_digests = self._load_forwarded_digests()
+
+    @staticmethod
+    def _load_forwarded_digests():
+        try:
+            value = json.loads(FORWARDED_DIGESTS_FILE.read_text(encoding="utf-8"))
+            return set(value) if isinstance(value, list) else set()
+        except (FileNotFoundError, OSError, json.JSONDecodeError):
+            return set()
+
+    def _save_forwarded_digest(self, digest):
+        FORWARDED_DIGESTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = FORWARDED_DIGESTS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(sorted(self.forwarded_digests), indent=2) + "\n", encoding="utf-8")
+        tmp.replace(FORWARDED_DIGESTS_FILE)
 
     def _forward(self, path):
         if Path(path).resolve() != IRFS_FILE.resolve():
             return
-        try:
-            data = read_irfs()
-            digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
-            if digest == self.last_digest:
-                return
-            asyncio.run(send_to_graphiti(data))
-            self.last_digest = digest
-            print(f"Forwarded {IRFS_FILE} from {data['subagent_name']}", flush=True)
-        except Exception as error:  # keep watching after malformed/intermediate writes
-            print(f"IRFS forwarding failed: {error}", file=sys.stderr, flush=True)
+        # Watchdog may emit modified/moved events close together. Serialize the
+        # read/send/mark sequence so two callbacks cannot ingest one digest.
+        with self._thread_lock:
+            try:
+                data = read_irfs()
+                digest = hashlib.sha256(
+                    json.dumps(data, sort_keys=True).encode("utf-8")
+                ).hexdigest()
+                if digest in self.forwarded_digests:
+                    return
+                asyncio.run(send_to_graphiti(data))
+                self.forwarded_digests.add(digest)
+                self._save_forwarded_digest(digest)
+                print(f"Forwarded {IRFS_FILE} from {data['subagent_name']}", flush=True)
+            except Exception as error:  # keep watching after malformed/intermediate writes
+                print(f"IRFS forwarding failed: {error}", file=sys.stderr, flush=True)
 
     def on_created(self, event):
         if not event.is_directory:
