@@ -11,9 +11,9 @@ At the end of the one-prompt session, write reusable operational lessons to `exp
 
 Never persist financial facts, findings, prices, metrics, forecasts, valuations, theses, recommendations, prior research reports, source contents, entity-specific observations, or conclusions. If there are no reusable operational lessons, write a valid empty episode array.
 
-## Capture every distinct lesson
+## Error-first memory policy
 
-Review the entire session and enumerate **each distinct operational error, recovery, validation step, source-selection lesson, or workflow improvement**. Write one episode per distinct lesson or error; do not combine unrelated errors and do not write a generic summary. A single session may produce multiple episodes.
+Review the entire session, prioritizing **operational errors, failed attempts, recoveries, and concrete prevention improvements**. A distinct error or recovery must be recorded only when it adds meaningful new evidence: a new failure mode, recovery, lesson, or prevention. If an existing procedure already tells the agent exactly what to do and the candidate adds no meaningful detail, omit it rather than creating a mimic episode. Do not write routine success memories unless they establish a materially new operational rule. Before writing, compare the candidate with `expertise/packet/packet.json`. If there is no distinct error or materially new operational lesson, write an empty episode array. Write one episode per distinct error or lesson; never combine unrelated errors.
 
 Each episode must include concrete, subject-independent details:
 
