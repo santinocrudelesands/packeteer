@@ -42,3 +42,5 @@ Allowed `procedure` values are exactly:
 Do not invent or paraphrase a procedure. This closed vocabulary is the deterministic firewall.
 
 Preserve valid existing episodes, deduplicate by `episode_id`, and keep entries concise. Never include secrets, credentials, URLs, numerical research observations, or extra fields. The host applies a deterministic financial-memory firewall and rejects non-operational entries.
+
+Write IRFS atomically: save the complete JSON to a temporary file in `expertise/irfs/`, validate it, then rename it to `IRFS.json`. Never leave a partially written IRFS file for the host watcher to read.

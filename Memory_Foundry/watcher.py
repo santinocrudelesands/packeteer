@@ -6,12 +6,12 @@ import hashlib
 import json
 import os
 import re
+import sqlite3
 import sys
-import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,14 +21,12 @@ try:
 except ImportError:  # Pure validation/tests need only the standard library.
     pass
 AGENTS_ROOT = Path(os.getenv("SUBAGENTS_ROOT", ROOT / "example_subagents"))
-STATE_FILE = Path(
-    os.getenv(
-        "IRFS_FORWARDED_DIGESTS_FILE",
-        Path(__file__).resolve().parent / ".irfs-forwarded-digests.json",
-    )
-)
+STATE_FILE = Path(os.getenv("INGESTION_QUEUE_FILE", Path(__file__).resolve().parent / ".ingestion-queue.sqlite3"))
 POLL_SECONDS = float(os.getenv("IRFS_POLL_SECONDS", "2"))
-GROUP_PREFIX = "operational-memory:"
+WORKER_LIMIT = max(1, int(os.getenv("IRFS_INGEST_WORKERS", "1")))
+RETRY_SECONDS = max(0, float(os.getenv("IRFS_RETRY_SECONDS", "30")))
+COMPLETED_RETENTION_DAYS = max(0, int(os.getenv("INGESTION_COMPLETED_RETENTION_DAYS", "90")))
+GROUP_PREFIX = "operational-memory-"
 CATEGORIES = {"workflow", "tooling", "source-selection", "verification", "error-recovery", "coordination"}
 RESULTS = {"worked", "failed", "mixed", "unknown"}
 TOP_LEVEL_KEYS = {"schema_version", "subagent_name", "episodes"}
@@ -50,6 +48,10 @@ RETRY_PROCEDURE = re.compile(r"Retry after ([1-9]\d{0,2}|[1-2]\d{3}|3[0-5]\d{2}|
 
 def valid_procedure(value):
     return value in ALLOWED_PROCEDURES or RETRY_PROCEDURE.fullmatch(value) is not None
+
+
+def procedure_policy():
+    return "; ".join(sorted(ALLOWED_PROCEDURES)) + "; or Retry after N seconds (1-3600)"
 
 
 def valid_uuid(value):
@@ -102,7 +104,7 @@ def validate_episode(episode):
     if episode["category"] not in CATEGORIES or episode["result"] not in RESULTS:
         raise ValueError("invalid operational category or result")
     if not valid_procedure(_plain_string(episode["procedure"], "procedure")):
-        raise ValueError("financial-memory firewall rejected non-allowlisted procedure")
+        raise ValueError("financial-memory firewall rejected procedure. Allowed procedures: " + procedure_policy())
     return episode
 
 
@@ -131,62 +133,152 @@ def group_id(agent):
     return GROUP_PREFIX + agent
 
 
-class DedupStore:
-    """Atomic JSON checkpoint containing completed keys and the retry queue."""
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
 
-    def __init__(self, path=STATE_FILE):
+
+class IngestionQueue:
+    """SQLite transport queue containing only validated operational episodes."""
+
+    def __init__(self, path=STATE_FILE, recover_in_flight=True, retention_days=COMPLETED_RETENTION_DAYS):
         self.path = Path(path)
+        self.retention_days = retention_days
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._lock = threading.Lock()
-        self._active = set()
-        try:
-            value = json.loads(self.path.read_text(encoding="utf-8"))
-        except (FileNotFoundError, OSError, json.JSONDecodeError):
-            value = {}
-        # Migrate the former completed-digest list without losing deduplication.
-        self._completed = set(value if isinstance(value, list) else value.get("completed", []))
-        self._pending = [] if isinstance(value, list) else value.get("pending", [])
+        with self._connect() as connection:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS ingestion_jobs (
+                    job_key TEXT PRIMARY KEY,
+                    agent TEXT NOT NULL,
+                    source_irfs_path TEXT NOT NULL,
+                    episode_id TEXT NOT NULL,
+                    content_digest TEXT NOT NULL,
+                    episode_payload TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('pending','in_flight','completed','failed')),
+                    attempt_count INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    started_at TEXT,
+                    completed_at TEXT,
+                    last_error TEXT
+                )
+            """)
+            connection.execute("CREATE INDEX IF NOT EXISTS ingestion_jobs_status ON ingestion_jobs(status, created_at)")
+            connection.execute("CREATE INDEX IF NOT EXISTS ingestion_jobs_agent ON ingestion_jobs(agent, created_at)")
+            if recover_in_flight:
+                now = utc_now()
+                connection.execute(
+                    "UPDATE ingestion_jobs SET status='failed', updated_at=?, last_error=? WHERE status='in_flight'",
+                    (now, "watcher stopped while job was in flight"),
+                )
+        self.prune_completed()
+
+    def _connect(self):
+        connection = sqlite3.connect(self.path, timeout=30)
+        connection.execute("PRAGMA synchronous=FULL")
+        connection.row_factory = sqlite3.Row
+        return connection
 
     @staticmethod
     def _key(agent, episode_id, digest):
         return canonical_digest({"agent": agent, "episode_id": episode_id, "content_digest": digest})
 
-    def _save(self):
-        temporary = self.path.with_suffix(self.path.suffix + ".tmp")
-        temporary.write_text(json.dumps({"completed": sorted(self._completed), "pending": self._pending}, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(self.path)
+    @staticmethod
+    def _job(row):
+        job = dict(row)
+        job["episode"] = json.loads(job.pop("episode_payload"))
+        job["job_id"] = job["job_key"]
+        return job
 
-    def enqueue(self, agent, episode):
-        digest = canonical_digest(episode)
-        key = self._key(agent, episode["episode_id"], digest)
-        with self._lock:
-            if key in self._completed or any(job["key"] == key for job in self._pending):
-                return False
-            self._pending.append({"key": key, "agent": agent, "episode": episode})
-            self._save()
-            return True
+    def enqueue(self, source_path, agent, episode):
+        validate_episode(episode)  # Firewall runs before SQLite receives payload text.
+        payload = json.dumps(episode, sort_keys=True, separators=(",", ":"))
+        digest = hashlib.sha256(payload.encode()).hexdigest()
+        key, now = self._key(agent, episode["episode_id"], digest), utc_now()
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO ingestion_jobs
+                   (job_key, agent, source_irfs_path, episode_id, content_digest, episode_payload,
+                    status, attempt_count, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?)""",
+                (key, agent, str(Path(source_path).resolve()), episode["episode_id"], digest, payload, now, now),
+            )
+            return cursor.rowcount == 1
 
-    def pending(self):
-        with self._lock:
-            return [job.copy() for job in self._pending]
+    def list(self):
+        with self._connect() as connection:
+            rows = connection.execute("SELECT * FROM ingestion_jobs ORDER BY created_at, job_key").fetchall()
+        return [self._job(row) for row in rows]
+
+    def ready(self, retry_seconds=RETRY_SECONDS):
+        now, ready, blocked_agents = datetime.now(timezone.utc), [], set()
+        for job in self.list():
+            if job["status"] not in {"pending", "in_flight", "failed"}:
+                continue
+            if job["agent"] in blocked_agents:
+                continue
+            blocked_agents.add(job["agent"])
+            if job["status"] == "pending":
+                ready.append(job)
+            elif job["status"] == "failed" and (now - datetime.fromisoformat(job["updated_at"])).total_seconds() >= retry_seconds:
+                ready.append(job)
+        return ready
 
     def claim(self, key):
-        with self._lock:
-            if key in self._active:
-                return False
-            self._active.add(key)
-            return True
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute("SELECT * FROM ingestion_jobs WHERE job_key=?", (key,)).fetchone()
+            if not row or row["status"] not in {"pending", "failed"}:
+                return None
+            earlier = connection.execute(
+                """SELECT 1 FROM ingestion_jobs
+                   WHERE agent=? AND status IN ('pending','in_flight','failed')
+                     AND (created_at < ? OR (created_at = ? AND job_key < ?)) LIMIT 1""",
+                (row["agent"], row["created_at"], row["created_at"], key),
+            ).fetchone()
+            active = connection.execute(
+                "SELECT 1 FROM ingestion_jobs WHERE agent=? AND status='in_flight' LIMIT 1", (row["agent"],)
+            ).fetchone()
+            if earlier or active:
+                return None
+            now = utc_now()
+            connection.execute(
+                """UPDATE ingestion_jobs SET status='in_flight', attempt_count=attempt_count+1,
+                   started_at=?, updated_at=?, last_error=NULL WHERE job_key=?""",
+                (now, now, key),
+            )
+            row = connection.execute("SELECT * FROM ingestion_jobs WHERE job_key=?", (key,)).fetchone()
+            return self._job(row)
 
-    def release(self, key):
-        with self._lock:
-            self._active.discard(key)
+    def fail(self, key, error):
+        now = utc_now()
+        with self._connect() as connection:
+            connection.execute(
+                "UPDATE ingestion_jobs SET status='failed', updated_at=?, last_error=? WHERE job_key=?",
+                (now, str(error)[:500], key),
+            )
 
     def complete(self, key):
-        with self._lock:
-            self._active.discard(key)
-            self._pending = [job for job in self._pending if job["key"] != key]
-            self._completed.add(key)
-            self._save()
+        now = utc_now()
+        with self._connect() as connection:
+            connection.execute(
+                """UPDATE ingestion_jobs SET status='completed', updated_at=?, completed_at=?,
+                   last_error=NULL WHERE job_key=?""",
+                (now, now, key),
+            )
+        self.prune_completed()
+
+    def prune_completed(self, retention_days=None):
+        days = self.retention_days if retention_days is None else retention_days
+        if days <= 0:
+            return 0
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM ingestion_jobs WHERE status='completed' AND completed_at IS NOT NULL AND completed_at < ?",
+                (cutoff,),
+            )
+            return cursor.rowcount
 
 
 async def send_to_graphiti(agent, episode):
@@ -216,11 +308,13 @@ async def send_to_graphiti(agent, episode):
     try:
         await graphiti.build_indices_and_constraints()
         body = {key: episode[key] for key in ("category", "procedure", "result")}
-        stable_uuid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{group_id(agent)}:{episode['episode_id']}:{canonical_digest(episode)}"))
+        # Graphiti 0.12 treats a supplied uuid as an existing episode lookup,
+        # rather than an id for a new episode. The SQLite queue's stable job key
+        # provides ingestion deduplication before this create operation.
         await graphiti.add_episode(
             name=f"Operational lesson {agent} {episode['episode_id']}", episode_body=json.dumps(body),
             source=EpisodeType.json, source_description=f"Operational process memory for {agent}",
-            reference_time=datetime.now(timezone.utc), group_id=group_id(agent), uuid=stable_uuid,
+            reference_time=datetime.now(timezone.utc), group_id=group_id(agent),
             custom_extraction_instructions="Extract only reusable operational process, tooling, verification, and error-recovery lessons.",
         )
     finally:
@@ -228,41 +322,45 @@ async def send_to_graphiti(agent, episode):
 
 
 class Watcher:
-    def __init__(self, root=AGENTS_ROOT, state_file=STATE_FILE, sender=send_to_graphiti):
-        self.root, self.store, self.sender = Path(root), DedupStore(state_file), sender
-        self._locks = {}
-        self._locks_guard = threading.Lock()
-
-    def _lock(self, agent):
-        with self._locks_guard:
-            return self._locks.setdefault(agent, threading.Lock())
+    def __init__(self, root=AGENTS_ROOT, state_file=STATE_FILE, sender=send_to_graphiti, worker_limit=WORKER_LIMIT):
+        self.root, self.store, self.sender = Path(root), IngestionQueue(state_file), sender
+        self.worker_limit = max(1, worker_limit)
 
     def process(self, path):
+        """Filesystem-facing path: validate and enqueue only."""
         agent = agent_from_path(path, self.root)
         for episode in validate_irfs(path, self.root)["episodes"]:
-            self.store.enqueue(agent, episode)
+            self.store.enqueue(path, agent, episode)
 
     def deliver(self, job):
-        with self._lock(job["agent"]):
-            try:
-                validate_episode(job["episode"])
-                asyncio.run(self.sender(job["agent"], job["episode"]))
-            except Exception:
-                self.store.release(job["key"])
-                raise
-            self.store.complete(job["key"])
-            print(f"Forwarded operational episode {job['agent']}/{job['episode']['episode_id']}", flush=True)
+        try:
+            validate_episode(job["episode"])
+            asyncio.run(self.sender(job["agent"], job["episode"]))
+        except Exception as error:
+            self.store.fail(job["job_id"], error)
+            raise
+        self.store.complete(job["job_id"])
+        print(f"Forwarded operational episode {job['agent']}/{job['episode_id']}", flush=True)
 
     @staticmethod
-    def _log_failure(future, label):
+    def _log_failure(future):
         error = future.exception()
         if error:
-            print(f"Operational-memory job failed; will retry ({label}): {error}", file=sys.stderr, flush=True)
+            print(f"Operational-memory delivery failed; queued for retry: {error}", file=sys.stderr, flush=True)
+
+    def start_ready(self, pool, active):
+        active[:] = [future for future in active if not future.done()]
+        for queued in self.store.ready()[:self.worker_limit - len(active)]:
+            job = self.store.claim(queued["job_id"])
+            if job:
+                future = pool.submit(self.deliver, job)
+                future.add_done_callback(self._log_failure)
+                active.append(future)
 
     def run(self):
-        print(f"Watching {self.root}/*/expertise/irfs/IRFS.json; press Ctrl-C to stop", flush=True)
-        mtimes = {}
-        with ThreadPoolExecutor(max_workers=10) as pool:
+        print(f"Watching {self.root}/*/expertise/irfs/IRFS.json with {self.worker_limit} ingestion worker(s); press Ctrl-C to stop", flush=True)
+        mtimes, active = {}, []
+        with ThreadPoolExecutor(max_workers=self.worker_limit) as pool:
             while True:
                 for path in discover_irfs(self.root):
                     try:
@@ -272,14 +370,28 @@ class Watcher:
                             mtimes[path] = stamp
                     except Exception as error:
                         print(f"IRFS rejected {path}: {error}", file=sys.stderr, flush=True)
-                for job in self.store.pending():
-                    if self.store.claim(job["key"]):
-                        future = pool.submit(self.deliver, job)
-                        future.add_done_callback(lambda done, key=job["key"]: self._log_failure(done, key))
+                self.start_ready(pool, active)
                 time.sleep(POLL_SECONDS)
 
 
+def format_status(queue):
+    jobs = queue.list()
+    counts = {status: 0 for status in ("pending", "in_flight", "completed", "failed")}
+    for job in jobs:
+        counts[job["status"]] += 1
+    lines = [" ".join(f"{status}={counts[status]}" for status in counts)]
+    for job in jobs:
+        line = f"{job['status']:10} attempts={job['attempt_count']} agent={job['agent']} episode={job['episode_id']} file={job['source_irfs_path']}"
+        if job["last_error"]:
+            line += f" error={job['last_error']}"
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def main():
+    if "--status" in sys.argv:
+        print(format_status(IngestionQueue(STATE_FILE, recover_in_flight=False)))
+        return
     if not AGENTS_ROOT.is_dir():
         raise SystemExit(f"Subagent root not found: {AGENTS_ROOT}")
     try:

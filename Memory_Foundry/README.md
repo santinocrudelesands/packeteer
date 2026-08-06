@@ -1,20 +1,40 @@
 # Memory Foundry: ten-agent operational memory
 
-Memory Foundry runs outside every Gondolin research workspace. One host watcher discovers `../example_subagents/*/expertise/irfs/IRFS.json`, validates that `subagent_name` equals the containing directory, and forwards each accepted operational episode to Graphiti/Neo4j under `group_id=operational-memory:<agent>`.
+Memory Foundry runs outside every Gondolin research workspace. One host watcher discovers `../example_subagents/*/expertise/irfs/IRFS.json`, validates that `subagent_name` equals the containing directory, and forwards each accepted operational episode to Graphiti/Neo4j under `group_id=operational-memory-<agent>`.
 
-Financial research is ephemeral. IRFS, Neo4j operational namespaces, and packets must never contain financial facts, findings, prices, metrics, forecasts, valuations, theses, recommendations, prior research reports, source contents, or research conclusions. The deterministic firewall accepts only a small closed vocabulary of operational procedures, UUID/SHA-256 identifiers, and timezone-aware timestamps; arbitrary prose never reaches Graphiti. Prompting is only defense in depth.
+Financial research is ephemeral. IRFS, Neo4j operational namespaces, and packets must never contain financial facts, findings, prices, metrics, forecasts, valuations, theses, recommendations, prior research reports, source contents, or research conclusions. SQLite is transport/runtime state only and receives a payload only after deterministic validation. Prompting is only defense in depth.
+
+### Operational procedure firewall
+
+The persisted `procedure` must exactly equal one of:
+
+- `Cross-check sources before drafting`
+- `Prefer primary sources`
+- `Record source dates`
+- `Separate observations from assumptions`
+- `Validate output format before saving`
+- `Use a fallback source when the primary source is unavailable`
+- `Stop when required evidence is unavailable`
+- `Deduplicate source results`
+- `Retry after N seconds`, where N is 1–3600
+
+Arbitrary prose and paraphrases are rejected before queue insertion. The watcher error prints the allowed choices without echoing rejected content, so the reason and correction are visible without persisting possible financial text.
 
 ## Flow and isolation
 
 ```text
 example_subagents/<agent>/expertise/irfs/IRFS.json (read-only to host watcher)
-  -> schema/identity/firewall -> Graphiti group operational-memory:<agent>
+  -> schema/identity/firewall -> SQLite queue -> Graphiti group operational-memory-<agent>
   -> host Neo4j monitor -> only that group's bounded report
   -> Gondolin reconciler cwd example_subagents/<agent>/expertise/packet
   -> packet.json (schema/firewall validated; invalid writes rolled back)
 ```
 
-The watcher atomically stores both completed digests and pending deliveries in one JSON file. Failed deliveries remain pending and retry without an IRFS edit; stable Graphiti UUIDs make crash retries idempotent. The Neo4j cursor is committed only after every affected reconciliation succeeds, so a crash or invalid packet is retried. Same-agent work serializes while different agents may run concurrently. Reconciler environments omit `NEO4J_*`, and each reconciler sees only its own packet directory and report.
+The host queue is `Memory_Foundry/.ingestion-queue.sqlite3` (untracked). It uses transactions and WAL and stores only validated operational payloads plus transport metadata. Jobs expose `pending`, `in_flight`, `completed`, and `failed` states; failed and crash-interrupted jobs retry. Stable SQLite job keys suppress duplicate queue submissions. New episodes intentionally let Graphiti generate its own UUID because Graphiti 0.12 treats a supplied UUID as an existing-episode lookup; an ambiguous post-submit failure may require manual duplicate review. Same-agent jobs preserve order. `IRFS_INGEST_WORKERS` bounds total Graphiti concurrency and defaults to `1` to protect Neo4j threads.
+
+Completed rows are retained for 90 days by default, then deleted on queue startup or a later completion. SQLite reuses the freed pages. Configure `INGESTION_COMPLETED_RETENTION_DAYS`; `0` disables pruning. Pending, in-flight, and failed rows are never pruned.
+
+The Neo4j cursor commits only after every affected packet reconciliation succeeds. Reconciler environments omit `NEO4J_*`, and each reconciler sees only its own packet directory and report.
 
 ## Install and launch
 
@@ -27,7 +47,10 @@ cp .env.example .env            # use absolute SUBAGENTS_ROOT/state paths
 cd ..
 ./scripts/packeteer-reconcile.sh        # both directions
 ./scripts/packeteer-reconcile.sh --once # one Neo4j routing cycle
+scripts/ingestion-status.sh             # queue status; no credentials required
 ```
+
+The status output lists counts and each job's agent, source IRFS file, attempts, and last error. The equivalent direct command is `python3 Memory_Foundry/watcher.py --status`.
 
 Launch any isolated researcher separately:
 
@@ -55,4 +78,4 @@ No live model or database is needed:
 python3 -m unittest discover -s Memory_Foundry/tests -v
 ```
 
-Credentials belong only in untracked `Memory_Foundry/.env`. Runtime state files are untracked and must be on durable storage in production.
+Credentials belong only in untracked `Memory_Foundry/.env`. Configure `INGESTION_QUEUE_FILE`, `IRFS_INGEST_WORKERS` (default `1`), `IRFS_RETRY_SECONDS`, and `INGESTION_COMPLETED_RETENTION_DAYS` (default `90`) only when overriding defaults. Runtime state files are untracked and must be on durable storage in production.
