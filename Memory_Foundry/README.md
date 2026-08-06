@@ -1,59 +1,58 @@
-# Memory Foundry
+# Memory Foundry: ten-agent operational memory
 
-Memory Foundry watches the IRFS record produced by `Example_Subagent` and sends each changed JSON document to Graphiti. Graphiti stores the extracted memories in Neo4j.
+Memory Foundry runs outside every Gondolin research workspace. One host watcher discovers `../example_subagents/*/expertise/irfs/IRFS.json`, validates that `subagent_name` equals the containing directory, and forwards each accepted operational episode to Graphiti/Neo4j under `group_id=operational-memory:<agent>`.
 
-It also provides the reverse path: `packeteer_monitor.py` polls Neo4j, identifies changed graph records, and launches a fresh, isolated `packeteer` agent. That agent is mounted only on `Example_Subagent/expertise/packet` and can update only `packet.json`; the monitor supplies a bounded read-only change report.
+Financial research is ephemeral. IRFS, Neo4j operational namespaces, and packets must never contain financial facts, findings, prices, metrics, forecasts, valuations, theses, recommendations, prior research reports, source contents, or research conclusions. The deterministic firewall accepts only a small closed vocabulary of operational procedures, UUID/SHA-256 identifiers, and timezone-aware timestamps; arbitrary prose never reaches Graphiti. Prompting is only defense in depth.
 
-The IRFS source is:
+## Flow and isolation
 
 ```text
-../Example_Subagent/expertise/irfs/IRFS.json
+example_subagents/<agent>/expertise/irfs/IRFS.json (read-only to host watcher)
+  -> schema/identity/firewall -> Graphiti group operational-memory:<agent>
+  -> host Neo4j monitor -> only that group's bounded report
+  -> Gondolin reconciler cwd example_subagents/<agent>/expertise/packet
+  -> packet.json (schema/firewall validated; invalid writes rolled back)
 ```
 
-## Credentials required
+The watcher atomically stores both completed digests and pending deliveries in one JSON file. Failed deliveries remain pending and retry without an IRFS edit; stable Graphiti UUIDs make crash retries idempotent. The Neo4j cursor is committed only after every affected reconciliation succeeds, so a crash or invalid packet is retried. Same-agent work serializes while different agents may run concurrently. Reconciler environments omit `NEO4J_*`, and each reconciler sees only its own packet directory and report.
 
-Copy `.env.example` to `.env` and provide Neo4j credentials and the Aura database name before starting the watcher. The watcher supports separate OpenAI-compatible providers: `OPENAI_API_KEY`/`OPENAI_BASE_URL` for extraction and reranking, and `EMBEDDING_API_KEY`/`EMBEDDING_BASE_URL` for embeddings. Set the embedding model and vector dimension to match your provider. No credentials are committed to this workspace.
-
-## Run locally
+## Install and launch
 
 ```bash
 cd Memory_Foundry
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
-set -a; . ./.env; set +a
-python3 watcher.py
+cp .env.example .env            # use absolute SUBAGENTS_ROOT/state paths
+cd ..
+./scripts/packeteer-reconcile.sh        # both directions
+./scripts/packeteer-reconcile.sh --once # one Neo4j routing cycle
 ```
 
-## Run the reverse Neo4j → packet sync
-
-From the project root, after configuring `.env` and installing requirements:
+Launch any isolated researcher separately:
 
 ```bash
-./scripts/packeteer-reconcile.sh
+bash scripts/research-agent.sh equity-fundamentals "<request>"
 ```
 
-This is now the automatic entry point: it starts both the IRFS → Graphiti watcher and the Neo4j monitor. When an Example_Subagent session changes IRFS, the watcher writes Graphiti/Neo4j and the monitor launches the separate Packeteer agent automatically. Stopping the command stops both processes.
+Valid names are listed in `example_subagents/README.md`.
 
-Use `--once` for one monitor cycle. Set `PACKETEER_POLL_SECONDS` to change the interval. The monitor keeps its change cursor in the untracked `.packeteer-cursor.json`. It never gives the agent Neo4j write access; only the packet projection is writable.
-
-The packet schema separates semantic current state, episodic updates, and procedural lessons, with confidence, freshness, provenance, and supersession fields. This follows the CoALA memory taxonomy and Graphiti's temporal/entity-oriented model. Research references and reconciliation rules live in `Packeteer_Subagent/.pi/skills/packeteer/SKILL.md`.
-
-## Bind mount
-
-For a Linux/Gondolin runtime, mount the IRFS directory at `/workspace/irfs`:
-
-```bash
-./scripts/mount-irfs.sh
-```
-
-The watcher persists successfully forwarded content digests in the untracked `Memory_Foundry/.irfs-forwarded-digests.json`. This prevents duplicate Graphiti episodes across watchdog events and watcher restarts. Set `IRFS_FORWARDED_DIGESTS_FILE` to place this state elsewhere. Docker users should give the watcher a writable state directory even when the IRFS bind mount is read-only.
-
-The watcher reads the mounted directory when `IRFS_DIR=/workspace/irfs` is set. Docker users can use the equivalent read-only bind mount:
+On Linux, `Memory_Foundry/scripts/mount-irfs.sh` bind-mounts only the ten `IRFS.json` files read-only under `/workspace/example_subagents`. Set `SUBAGENTS_ROOT` to that path. In Docker, use one equivalent file mount per agent rather than mounting `.pi` or packet directories:
 
 ```yaml
 volumes:
-  - ../Example_Subagent/expertise/irfs:/workspace/irfs:ro
+  - ../example_subagents/equity-fundamentals/expertise/irfs/IRFS.json:/workspace/example_subagents/equity-fundamentals/expertise/irfs/IRFS.json:ro
+  # repeat for the other nine agent slugs
 ```
 
-The Graphiti package is installed in `.venv`, but the first successful IRFS forwarding requires reachable Neo4j credentials and a configured Graphiti LLM/embedding provider.
+The packet reverse path needs writable host packet directories, so run it on the host as the provided launch script does; do not make the full agent tree writable inside a shared service/container.
+
+## Tests
+
+No live model or database is needed:
+
+```bash
+python3 -m unittest discover -s Memory_Foundry/tests -v
+```
+
+Credentials belong only in untracked `Memory_Foundry/.env`. Runtime state files are untracked and must be on durable storage in production.

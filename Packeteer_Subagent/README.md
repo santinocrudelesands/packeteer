@@ -1,28 +1,13 @@
-# Packeteer subagent
+# Packeteer reconciler
 
-This is a separate agent from `Example_Subagent`. Its Gondolin workspace is deliberately the packet directory only:
+This generic Gondolin agent reconciles exactly one `example_subagents/<agent>/expertise/packet/packet.json`. The host `Memory_Foundry/packeteer_monitor.py` is the normal entry point: it routes only the agent's `operational-memory:<agent>` records, removes Neo4j credentials, and uses the packet directory as the complete VM workspace.
 
-```text
-/workspace/packet.json
-```
+Packets contain reusable operational process memory only. Financial research content is prohibited, and the host rolls back packets that fail the closed-schema deterministic firewall.
 
-It receives read-only Neo4j change reports from `Memory_Foundry/packeteer_monitor.py` and may update only that packet. It does not load the Example_Subagent's IRFS skill or testing instructions.
-
-Install the Gondolin extension dependencies once:
+For a manual isolated run (without Neo4j access):
 
 ```bash
-cd Packeteer_Subagent/.pi/extensions/gondolin
-npm install --ignore-scripts
+./Packeteer_Subagent/scripts/packeteer.sh equity-fundamentals "<operational change report>"
 ```
 
-The normal entry point, from the project root, is:
-
-```bash
-./scripts/packeteer-reconcile.sh
-```
-
-For a manual isolated session:
-
-```bash
-./Packeteer_Subagent/scripts/packeteer.sh "Reconcile the packet from the supplied report."
-```
+See `Memory_Foundry/README.md` for the supported ten-agent pipeline.

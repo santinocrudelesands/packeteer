@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "subagent_name": "credit-fixed-income",
+  "memory_policy": "operational-only",
+  "procedures": [],
+  "sync": {
+    "last_observed_at": null,
+    "status": "never-reconciled",
+    "evidence_ids": []
+  }
+}

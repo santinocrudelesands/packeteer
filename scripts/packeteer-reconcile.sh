@@ -6,7 +6,7 @@ MEMORY_FOUNDRY="$ROOT/Memory_Foundry"
 VENV="$MEMORY_FOUNDRY/.venv/bin/python3"
 
 if [[ ! -x "$VENV" ]]; then
-  echo "Missing Memory_Foundry virtualenv. Run: cd Memory_Foundry && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt" >&2
+  echo "Missing Memory_Foundry virtualenv. Recreate it on this host and install requirements.txt." >&2
   exit 1
 fi
 
@@ -14,8 +14,9 @@ cd "$MEMORY_FOUNDRY"
 set -a
 . ./.env
 set +a
-export IRFS_DIR="$(cd "$ROOT/Example_Subagent/expertise/irfs" && pwd)"
-export IRFS_FORWARDED_DIGESTS_FILE="$MEMORY_FOUNDRY/.irfs-forwarded-digests.json"
+export SUBAGENTS_ROOT="${SUBAGENTS_ROOT:-$ROOT/example_subagents}"
+export IRFS_FORWARDED_DIGESTS_FILE="${IRFS_FORWARDED_DIGESTS_FILE:-$MEMORY_FOUNDRY/.irfs-forwarded-digests.json}"
+export PACKETEER_CURSOR_FILE="${PACKETEER_CURSOR_FILE:-$MEMORY_FOUNDRY/.packeteer-cursor.json}"
 
 watcher_pid=""
 monitor_pid=""
@@ -28,12 +29,6 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-# One command now starts both halves of the pipeline. The watcher writes the
-# Graphiti episode; the monitor observes Neo4j and launches Packeteer.
-"$VENV" watcher.py &
-watcher_pid=$!
-sleep 2
-"$VENV" packeteer_monitor.py "$@" &
-monitor_pid=$!
-
+"$VENV" watcher.py & watcher_pid=$!
+"$VENV" packeteer_monitor.py "$@" & monitor_pid=$!
 wait "$monitor_pid"
