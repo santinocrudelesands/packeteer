@@ -39,27 +39,41 @@ FORBIDDEN_MEMORY_TERMS = re.compile(
     r"investment|recommendation|thesis|market[- ]cap|financial metric|target price)\b"
 )
 URL_PATTERN = re.compile(r"(?i)(?:https?://|www\.)")
-# A closed vocabulary is the firewall. Arbitrary prose cannot be classified safely
-# with keywords, so it is never persisted.
-ALLOWED_PROCEDURES = {
-    "Cross-check sources before drafting",
-    "Prefer primary sources",
-    "Record source dates",
-    "Separate observations from assumptions",
-    "Validate output format before saving",
-    "Use a fallback source when the primary source is unavailable",
-    "Stop when required evidence is unavailable",
-    "Deduplicate source results",
+PROCEDURE_KEYS = {"name", "definition", "applies_when", "avoid_when", "steps"}
+PROCEDURE_TEXT_LIMITS = {
+    "name": 200,
+    "definition": 1000,
 }
-RETRY_PROCEDURE = re.compile(r"Retry after ([1-9]\d{0,2}|[1-2]\d{3}|3[0-5]\d{2}|3600) seconds")
+PROCEDURE_LIST_FIELDS = ("applies_when", "avoid_when", "steps")
 
 
 def valid_procedure(value):
-    return value in ALLOWED_PROCEDURES or RETRY_PROCEDURE.fullmatch(value) is not None
+    """Validate a rich, agent-authored operational procedure object."""
+    if not isinstance(value, dict) or set(value) != PROCEDURE_KEYS:
+        return False
+    for field, maximum in PROCEDURE_TEXT_LIMITS.items():
+        try:
+            text = _plain_string(value[field], f"procedure.{field}", maximum)
+        except ValueError:
+            return False
+        if URL_PATTERN.search(text) or FORBIDDEN_MEMORY_TERMS.search(text):
+            return False
+    for field in PROCEDURE_LIST_FIELDS:
+        values = value[field]
+        if not isinstance(values, list) or not values or len(values) > 12:
+            return False
+        for index, item in enumerate(values):
+            try:
+                text = _plain_string(item, f"procedure.{field}[{index}]", 500)
+            except ValueError:
+                return False
+            if URL_PATTERN.search(text) or FORBIDDEN_MEMORY_TERMS.search(text):
+                return False
+    return True
 
 
 def procedure_policy():
-    return "; ".join(sorted(ALLOWED_PROCEDURES)) + "; or Retry after N seconds (1-3600)"
+    return "a rich operational procedure object with name, definition, applies_when, avoid_when, and steps"
 
 
 def valid_uuid(value):
@@ -111,8 +125,8 @@ def validate_episode(episode):
         raise ValueError("recorded_at must be an ISO-8601 timestamp with timezone") from error
     if episode["category"] not in CATEGORIES or episode["result"] not in RESULTS:
         raise ValueError("invalid operational category or result")
-    if not valid_procedure(_plain_string(episode["procedure"], "procedure")):
-        raise ValueError("financial-memory firewall rejected procedure. Allowed procedures: " + procedure_policy())
+    if not valid_procedure(episode["procedure"]):
+        raise ValueError("invalid or non-operational procedure: " + procedure_policy())
     for field in OPERATIONAL_TEXT_FIELDS:
         value = _plain_string(episode[field], field, 500)
         if URL_PATTERN.search(value) or FORBIDDEN_MEMORY_TERMS.search(value):
@@ -147,8 +161,8 @@ def group_id(agent):
     return GROUP_PREFIX + agent
 
 
-def procedure_key(text):
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+def procedure_key(procedure):
+    return canonical_digest(procedure)
 
 
 SCHEMA_QUERIES = (
@@ -183,8 +197,11 @@ SET e.category = $category,
     e.prevention = $prevention,
     e.recorded_at = datetime($recorded_at)
 MERGE (p:Procedure {procedure_key: $procedure_key})
-SET p.text = $procedure_text,
-    p.category = 'catalog',
+SET p.name = $procedure_name,
+    p.definition = $procedure_definition,
+    p.applies_when = $procedure_applies_when,
+    p.avoid_when = $procedure_avoid_when,
+    p.steps = $procedure_steps,
     p.allowed = true
 MERGE (a)-[:RECORDED]->(e)
 MERGE (e)-[:OBSERVED_PROCEDURE]->(p)
@@ -215,7 +232,11 @@ def write_episode(driver, agent, episode):
         "prevention": episode["prevention"],
         "recorded_at": episode["recorded_at"],
         "procedure_key": procedure_key(episode["procedure"]),
-        "procedure_text": episode["procedure"],
+        "procedure_name": episode["procedure"]["name"],
+        "procedure_definition": episode["procedure"]["definition"],
+        "procedure_applies_when": episode["procedure"]["applies_when"],
+        "procedure_avoid_when": episode["procedure"]["avoid_when"],
+        "procedure_steps": episode["procedure"]["steps"],
     }
     database = os.getenv("NEO4J_DATABASE", "neo4j")
     with driver.session(database=database) as session:

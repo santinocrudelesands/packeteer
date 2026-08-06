@@ -37,17 +37,9 @@ ORDER BY e.recorded_at, e.episode_id
 
 There is no inference, model call, extraction, or snapshot dependency in either direction.
 
-## Allowed procedures
+## Rich procedures
 
-- `Cross-check sources before drafting`
-- `Prefer primary sources`
-- `Record source dates`
-- `Separate observations from assumptions`
-- `Validate output format before saving`
-- `Use a fallback source when the primary source is unavailable`
-- `Stop when required evidence is unavailable`
-- `Deduplicate source results`
-- `Retry after N seconds`, where N is 1–3600
+Procedures are agent-authored rather than selected from a fixed vocabulary. Each procedure contains a name, definition, applicability conditions, avoidance conditions, and ordered operational steps. The host validates every field for operational-only content, rejects URLs and financial/research content, and groups equivalent procedure objects by deterministic hash.
 
 ## Install and run
 

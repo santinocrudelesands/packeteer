@@ -33,7 +33,13 @@ Use exactly this schema:
       "episode_id": "machine-generated UUID",
       "recorded_at": "UTC ISO-8601 timestamp",
       "category": "workflow | tooling | source-selection | verification | error-recovery | coordination",
-      "procedure": "one exact allowlisted procedure below",
+      "procedure": {
+        "name": "short operational procedure name",
+        "definition": "what the procedure accomplishes",
+        "applies_when": ["when to use it"],
+        "avoid_when": ["when not to use it"],
+        "steps": ["concrete operational step"]
+      },
       "result": "worked | failed | mixed | unknown",
       "action_taken": "specific operational action",
       "error_encountered": "specific operational error or none",
@@ -44,18 +50,6 @@ Use exactly this schema:
 }
 ```
 
-Allowed `procedure` values are exactly:
-
-- `Cross-check sources before drafting`
-- `Prefer primary sources`
-- `Record source dates`
-- `Separate observations from assumptions`
-- `Validate output format before saving`
-- `Use a fallback source when the primary source is unavailable`
-- `Stop when required evidence is unavailable`
-- `Deduplicate source results`
-- `Retry after N seconds`, where N is an integer from 1 through 3600
-
-Do not invent or paraphrase a procedure. Keep details operational, subject-independent, and free of URLs, secrets, credentials, financial terms, or research observations. Do not put multiple unrelated errors into one field or episode.
+Procedures are agent-authored and should be rich, reusable, and subject-independent. Use a concise name, a clear definition, concrete applicability and avoidance conditions, and ordered operational steps. Do not include URLs, secrets, credentials, financial terms, research findings, or recommendations in any procedure field. The host validates the operational-only firewall and rejects invalid procedure shapes. Do not put multiple unrelated procedures into one object.
 
 Validate the complete JSON in memory against these instructions, then write directly to `expertise/irfs/IRFS.json`. This workspace permits writes only to that exact file: do not create temporary files, backups, or alternate filenames in `expertise/irfs/`. Since IRFS is write-only, never read the existing file. Never write to `packet.json`.

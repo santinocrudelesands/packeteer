@@ -17,7 +17,13 @@ EPISODE = {
     "episode_id": "123e4567-e89b-12d3-a456-426614174000",
     "recorded_at": "2026-01-01T00:00:00Z",
     "category": "verification",
-    "procedure": "Prefer primary sources",
+    "procedure": {
+        "name": "Verify source provenance before extraction",
+        "definition": "Confirm that the selected source is authoritative and current before using it.",
+        "applies_when": ["collecting source material"],
+        "avoid_when": ["the authoritative source is unavailable"],
+        "steps": ["Open the authoritative source", "Check its publication date", "Record the verification result"],
+    },
     "result": "worked",
     "action_taken": "Opened the authoritative document and checked its publication date",
     "error_encountered": "none",
@@ -83,7 +89,13 @@ class MemorySession:
             }
             key = params["procedure_key"]
             self.graph.procedures[key] = {
-                "procedure_key": key, "text": params["procedure_text"], "category": "catalog", "allowed": True,
+                "procedure_key": key,
+                "name": params["procedure_name"],
+                "definition": params["procedure_definition"],
+                "applies_when": params["procedure_applies_when"],
+                "avoid_when": params["procedure_avoid_when"],
+                "steps": params["procedure_steps"],
+                "allowed": True,
             }
             self.graph.recorded.add((slug, episode_id))
             self.graph.observed.add((episode_id, key))
@@ -96,7 +108,13 @@ class MemorySession:
                     continue
                 for observed_id, key in self.graph.observed:
                     if observed_id == episode_id:
-                        rows.append({**episode, "procedure": self.graph.procedures[key]["text"]})
+                        procedure = self.graph.procedures[key]
+                        rows.append({**episode,
+                                     "procedure_name": procedure["name"],
+                                     "procedure_definition": procedure["definition"],
+                                     "procedure_applies_when": procedure["applies_when"],
+                                     "procedure_avoid_when": procedure["avoid_when"],
+                                     "procedure_steps": procedure["steps"]})
             return Result(sorted(rows, key=lambda row: (row["recorded_at"], row["episode_id"])))
         raise AssertionError(f"unexpected query: {query}")
 
@@ -113,7 +131,8 @@ class MemoryGraph:
 class ValidationTests(unittest.TestCase):
     def test_rejects_invalid_category_result_and_procedure_before_neo4j(self):
         for field, value in (("category", "research"), ("result", "profitable"),
-                             ("procedure", "Remember the valuation")):
+                             ("procedure", "Remember the valuation"),
+                             ("procedure", {"name": "Contains a company price"})):
             with self.subTest(field=field):
                 graph, episode = MemoryGraph(), copy.deepcopy(EPISODE)
                 episode[field] = value
@@ -186,7 +205,7 @@ class GraphTests(unittest.TestCase):
         self.assertIn("e.group_id = $group_id", query)
         self.assertEqual(params["group_id"], "operational-memory-agent-a")
 
-    def test_packet_groups_same_procedure_and_retains_each_episode(self):
+    def test_packet_groups_same_rich_procedure_and_retains_each_episode(self):
         graph = MemoryGraph()
         watcher.write_episode(graph, "agent-a", EPISODE)
         second = {**EPISODE,

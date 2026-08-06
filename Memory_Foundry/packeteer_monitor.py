@@ -20,9 +20,9 @@ AGENTS_ROOT = Path(os.getenv("SUBAGENTS_ROOT", ROOT / "example_subagents"))
 GROUP_PREFIX = "operational-memory-"
 DEFAULT_INTERVAL = int(os.getenv("PACKETEER_POLL_SECONDS", "30"))
 PACKET_KEYS = {"schema_version", "subagent_name", "memory_policy", "procedures", "sync"}
-PROCEDURE_KEYS = {"id", "category", "procedure", "episodes"}
+PROCEDURE_KEYS = {"id", "name", "definition", "applies_when", "avoid_when", "steps", "episodes"}
 EPISODE_KEYS = {
-    "episode_id", "recorded_at", "result", "action_taken", "error_encountered",
+    "episode_id", "recorded_at", "category", "result", "action_taken", "error_encountered",
     "lesson", "prevention",
 }
 SYNC_KEYS = {"last_observed_at", "status", "evidence_ids"}
@@ -36,7 +36,9 @@ WHERE e.group_id = $group_id
 RETURN e.episode_id AS episode_id, e.category AS category, e.result AS result,
        e.recorded_at AS recorded_at, e.action_taken AS action_taken,
        e.error_encountered AS error_encountered, e.lesson AS lesson,
-       e.prevention AS prevention, p.text AS procedure
+       e.prevention AS prevention, p.name AS procedure_name,
+       p.definition AS procedure_definition, p.applies_when AS procedure_applies_when,
+       p.avoid_when AS procedure_avoid_when, p.steps AS procedure_steps
 ORDER BY e.recorded_at, e.episode_id
 """
 
@@ -84,10 +86,11 @@ def validate_packet(path, agent):
     for item in data["procedures"]:
         if not isinstance(item, dict) or set(item) != PROCEDURE_KEYS:
             raise ValueError("invalid operational procedure shape")
-        if item["category"] not in CATEGORIES or not valid_machine_id(item["id"]):
-            raise ValueError("invalid operational procedure category or id")
-        if not valid_procedure(item["procedure"]):
-            raise ValueError("financial-memory firewall rejected packet content")
+        procedure = {key: item[key] for key in ("name", "definition", "applies_when", "avoid_when", "steps")}
+        if not valid_machine_id(item["id"]) or digest(procedure) != item["id"]:
+            raise ValueError("invalid operational procedure id")
+        if not valid_procedure(procedure):
+            raise ValueError("financial-memory firewall rejected packet procedure")
         if not isinstance(item["episodes"], list) or not item["episodes"]:
             raise ValueError("each packet procedure must have episode evidence")
         for episode in item["episodes"]:
@@ -103,8 +106,8 @@ def validate_packet(path, agent):
                     raise ValueError
             except (ValueError, AttributeError) as error:
                 raise ValueError("packet episode time must be an ISO-8601 timestamp with timezone") from error
-            if episode["result"] not in RESULTS:
-                raise ValueError("invalid packet episode result")
+            if episode["category"] not in CATEGORIES or episode["result"] not in RESULTS:
+                raise ValueError("invalid packet episode category or result")
             for field in ("action_taken", "error_encountered", "lesson", "prevention"):
                 value = episode[field]
                 if not isinstance(value, str) or not value.strip() or len(value) > 500:
@@ -127,17 +130,19 @@ def packet_from_rows(agent, rows):
     procedures = {}
     observed = []
     for row in rows:
-        procedure_identity = {"category": row["category"], "procedure": row["procedure"]}
+        procedure_identity = {
+            "name": row["procedure_name"],
+            "definition": row["procedure_definition"],
+            "applies_when": row["procedure_applies_when"],
+            "avoid_when": row["procedure_avoid_when"],
+            "steps": row["procedure_steps"],
+        }
         identifier = digest(procedure_identity)
-        procedure = procedures.setdefault(identifier, {
-            "id": identifier,
-            "category": row["category"],
-            "procedure": row["procedure"],
-            "episodes": [],
-        })
+        procedure = procedures.setdefault(identifier, {"id": identifier, **procedure_identity, "episodes": []})
         procedure["episodes"].append({
             "episode_id": row["episode_id"],
             "recorded_at": _timestamp(row["recorded_at"]),
+            "category": row["category"],
             "result": row["result"],
             "action_taken": row["action_taken"],
             "error_encountered": row["error_encountered"],
@@ -145,7 +150,7 @@ def packet_from_rows(agent, rows):
             "prevention": row["prevention"],
         })
         observed.append(_timestamp(row["recorded_at"]))
-    items = sorted(procedures.values(), key=lambda item: (item["category"], item["procedure"]))
+    items = sorted(procedures.values(), key=lambda item: (item["name"], item["definition"]))
     for item in items:
         item["episodes"].sort(key=lambda episode: (episode["recorded_at"], episode["episode_id"]))
     evidence_ids = sorted(

@@ -4,37 +4,43 @@
   "memory_policy": "operational-only",
   "procedures": [
     {
-      "id": "a5d848e8974fc8a985992bca2e5a2e0e4f0c474c845eb0695f3a3d402aa58c70",
-      "category": "verification",
-      "procedure": "Prefer primary sources",
+      "id": "847069d200fa99b0fdea29b5801f254af1beca412b828ea2c51978b8def21654",
+      "name": "Verify a public page through visible browser state",
+      "definition": "Confirm that a requested public page is reachable and meaningfully rendered without collecting or retaining its substantive content.",
+      "applies_when": [
+        "A user requests an accessibility check for a public web page.",
+        "The check can be completed through normal browser navigation and page inspection."
+      ],
+      "avoid_when": [
+        "The task requires authentication, private data, or interaction beyond the user\u2019s authorization.",
+        "The request asks for research, extraction, or storage of page findings rather than reachability verification."
+      ],
+      "steps": [
+        "Open the relevant first-party site or an authorized starting point in an isolated browser session.",
+        "If a search provider is blocked by the browser allowlist, do not retry repeatedly; navigate through the first-party site\u2019s visible links or use a known public path.",
+        "After each navigation, take a fresh interactive snapshot and locate the requested page heading or equivalent identifying element.",
+        "Confirm that the page renders usable controls or content, including any embedded components needed to establish that loading completed.",
+        "Stop after reachability is established, avoid reading or recording substantive findings, and report only the accessibility result."
+      ],
       "episodes": [
         {
-          "episode_id": "144b0c88-fc31-4cd1-b29c-229490d326cf",
-          "recorded_at": "2025-02-14T00:00:00.000000000+00:00",
+          "episode_id": "550e8400-e29b-41d4-a716-446655440000",
+          "recorded_at": "2026-08-06T22:25:32.000000000+00:00",
+          "category": "verification",
           "result": "worked",
-          "action_taken": "Opened the requested site directly with the browser tool and checked the returned page metadata.",
-          "error_encountered": "none",
-          "lesson": "For a reachability check, use the requested site as the primary source and confirm success from the browser response before reporting status.",
-          "prevention": "Check the browser success state, final URL, and page title after navigation; report only the requested concise status."
-        },
-        {
-          "episode_id": "1c490c71-f344-406b-bfad-ade06405a56a",
-          "recorded_at": "2026-08-06T22:13:52.000000000+00:00",
-          "result": "worked",
-          "action_taken": "Opened the requested page directly with the browser tool, then checked the final URL, page title, and visible page heading after navigation.",
-          "error_encountered": "none",
-          "lesson": "For an accessibility verification, use the requested page as the primary source and confirm both navigation success and identifying page metadata before reporting status.",
-          "prevention": "After navigation settles, verify the final URL, title, and a visible identifying heading; report accessibility only when those checks agree."
+          "action_taken": "Used an isolated browser session, attempted an external search, recovered from the browser allowlist restriction by opening the first-party site, followed its visible Grocery link, and verified the destination with a fresh interactive snapshot showing the requested page and rendered embedded controls.",
+          "error_encountered": "The browser rejected the initial external search because its domain was not in the allowed domains list.",
+          "lesson": "For public-page verification, an allowlist failure on a search provider is recoverable by using the first-party site and its visible navigation, followed by a fresh snapshot after navigation.",
+          "prevention": "Check the browser\u2019s permitted-domain behavior early; prefer an authorized first-party entry point and always snapshot again after any action that changes the page."
         }
       ]
     }
   ],
   "sync": {
-    "last_observed_at": "2026-08-06T22:13:52.000000000+00:00",
+    "last_observed_at": "2026-08-06T22:25:32.000000000+00:00",
     "status": "reconciled",
     "evidence_ids": [
-      "144b0c88-fc31-4cd1-b29c-229490d326cf",
-      "1c490c71-f344-406b-bfad-ade06405a56a"
+      "550e8400-e29b-41d4-a716-446655440000"
     ]
   }
 }
