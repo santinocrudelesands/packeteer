@@ -1,0 +1,1205 @@
+<!DOCTYPE HTML>
+<html lang="en">
+
+<head>
+
+
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+<meta property="og:image" content="https://bitcoin.org/img/icons/opengraph.png?1786010881" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Bitcoin: A Peer-to-Peer Electronic Cash System</title>
+
+<link rel="stylesheet" href="/css/font-awesome-4.4.0/css/font-awesome.min.css">
+<link rel="stylesheet" href="/css/main.css?1786010881">
+<!--[if lt IE 8]><link rel="stylesheet" href="/css/ie.css"><script type="text/javascript" src="/js/ie.js"></script><![endif]-->
+<!--[if IE 8]><link rel="stylesheet" href="/css/ie8.css"><![endif]-->
+
+
+<script type="text/javascript" src="/js/base.js?1786010881"></script>
+<script type="text/javascript" src="/js/main.js?1786010881"></script>
+<script type="text/javascript" src="/js/lottie-player.js?1786010881"></script>
+<script src="/js/jquery/jquery-1.11.2.min.js"></script>
+<script src="/js/jquery/jquery-ui.min.js"></script>
+<script src="/js/jquery/jquery.qrcode.min.js"></script>
+
+<link rel="shortcut icon" href="/favicon.png?1786010881">
+<link rel="apple-touch-icon-precomposed" href="/img/icons/logo_ios.png?1786010881"/>
+<script>
+    window.cookieconsent_options = {
+        theme: 'light-floating'
+    }
+</script>
+<script type="text/javascript" src="/js/cookieconsent/cookieconsent.js?1786010881"></script>
+
+</head>
+
+<body>
+
+
+
+<div class="donation-container">
+  <div class="donation-text">
+    <div class="donation-text-container">
+      <button onclick="closeDonationBanner()" class="donation-modal-close">
+        <img src="/img/icons/ico_close.svg?1786010881" alt="Close">
+      </button>
+      <p>
+        Bitcoin.org is a community funded project, donations are appreciated and used to improve the website.
+      </p>
+      <button type="button" class="donation-btn" onclick="openDonationModal()">
+        Make a donation
+      </button>
+    </div>
+  </div>
+  <button type="button" class="donation-visibility-toggle" onclick="toggleDonationBanner()">
+    Bitcoin.org needs your support!
+  </button>
+</div>
+
+
+
+<div id="donation-modal" style="display: none" class="donation-modal hidden">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <div class="modal-close-btn" onclick="closeDonationModal()">×</div>
+      <p class="modal-header-text section-title">Donate to Bitcoin.org</p>
+    </div>
+    <p class="modal-subheader">Use this QR code or address below</p>
+    <div style="text-align: center;">
+      <div id="donation-qr-code" data-address="bc1qp6ejw8ptj9l9pkscmlf8fhhkrrjeawgpyjvtq8"></div>
+    </div>
+    <div>
+      <a
+        class="donation-btc-address"
+        href="bitcoin:bc1qp6ejw8ptj9l9pkscmlf8fhhkrrjeawgpyjvtq8"
+        target="_blank">
+        bc1qp6ejw8ptj9l9pkscmlf8fhhkrrjeawgpyjvtq8
+      </a>
+    </div>
+    <div class="modal-body bg-white" style="overflow-y:hidden;text-align: center;">
+      <div>
+        
+        <button type="button" class="donation-amount-btn" data-amount-usd="50">
+          $50.00
+          <div class="donation-amount-usd-in-btc">(... BTC)</div>
+        </button>
+        
+        <button type="button" class="donation-amount-btn" data-amount-usd="100">
+          $100.00
+          <div class="donation-amount-usd-in-btc">(... BTC)</div>
+        </button>
+        
+        <button type="button" class="donation-amount-btn" data-amount-usd="200">
+          $200.00
+          <div class="donation-amount-usd-in-btc">(... BTC)</div>
+        </button>
+        
+      </div>
+
+      <div>
+        <input
+          style="margin-right: 15px"
+          type="text"
+          placeholder="Or custom amount? (BTC)"
+          id="donation-input-amount-btc" class="donation-amount-input">
+        <input
+          type="text"
+          placeholder="Or custom amount? (USD)"
+          id="donation-input-amount-usd" class="donation-amount-input">
+      </div>
+
+      <div>
+        <textarea
+          class="donation-amount-input"
+          id="donation-input-message"
+          placeholder="Optional description (for your wallet)"></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+<div id="detectmobile" class="detectmobile"></div>
+
+
+
+
+
+
+
+<div class="head"><div>
+  
+
+<a class="logo" href="/en/"><img src="/img/icons/logotop.svg?1786010881" alt="Bitcoin"></a>
+
+  
+
+<ul id="menusimple" class="menusimple menumain" onclick="mobileMenuHover(event);" ontouchstart="mobileMenuHover(event);">
+  <li><a class="is-expand">Introduction</a>
+    <ul>
+      <li><a href="/en/bitcoin-for-individuals">Individuals</a></li>
+      <li><a href="/en/bitcoin-for-businesses">Businesses</a></li>
+      <li><a href="https://developer.bitcoin.org/">Developers</a></li>
+      <li><a href="/en/getting-started">Getting started</a></li>
+      <li><a href="/en/how-it-works">How it works</a></li>
+      
+      <li class="active"><a href="/en/bitcoin-paper">White paper</a></li>
+      
+    </ul>
+  </li>
+  <li><a class="is-expand">Resources</a>
+    <ul>
+      <li><a href="/en/resources">Resources</a>
+      <li><a href="/en/exchanges">Exchanges</a></li>
+      <li><a href="/en/community">Community</a></li>
+      
+      
+      <li><a href="https://developer.bitcoin.org/">Documentation</a></li>
+      
+      <li><a href="/en/vocabulary">Vocabulary</a></li>
+      <li><a href="/en/events">Events</a></li>
+      
+        <li><a href="/en/bitcoin-core/">Bitcoin Core</a></li>
+      
+    </ul>
+  </li>
+  <li><a href="/en/innovation">Innovation</a></li>
+  <li><a class="is-expand">Participate</a>
+    <ul>
+      <li><a href="/en/support-bitcoin">Support Bitcoin</a>
+      <li id="buybitcoinmenulink" ><a href="/en/buy">Buy Bitcoin</a></li>
+      <li id="sellbitcoinmenulink" ><a href="/en/sell">Sell Bitcoin</a></li>
+      <li><a href="/en/full-node">Running a full node</a></li>
+      <li><a href="/en/development">Development</a></li>
+    </ul>
+  </li>
+  <li><a href="/en/faq">FAQ</a></li>
+</ul>
+
+  
+
+<a id="menumobile" class="menumobile" onclick="mobileMenuShow(event);" ontouchstart="mobileMenuShow(event);"></a>
+
+  
+<ul class="lang is-expand">
+  <li><a>English</a>
+  <ul>
+    <li><ul>
+      
+      
+        
+          <li><a href="/id/makalah-bitcoin">Bahasa Indonesia</a></li>
+        
+        
+          <li><a href="/ca/paper-bitcoin">Català</a></li>
+        
+        
+          <li><a href="/da/">Dansk</a></li>
+        
+        
+          <li><a href="/de/bitcoin-paper">Deutsch</a></li>
+        
+        
+          <li><a href="/en/bitcoin-paper" class="active">English</a></li>
+        
+        
+          <li><a href="/es/bitcoin-documento">Español</a></li>
+        
+        
+          <li><a href="/fr/">Français</a></li>
+        
+        
+          <li><a href="/it/documento-bitcoin">Italiano</a></li>
+        
+        
+          <li><a href="/hu/papir-bitcoin">Magyar</a></li>
+        
+        
+          <li><a href="/nl/bitcoin-document">Nederlands</a></li>
+        
+        
+          <li><a href="/pl/">Polski</a></li>
+        
+        
+          <li><a href="/pt_BR/bitcoin-paper">Português Brasil</a></li>
+        
+        
+          <li><a href="/ro/">Română</a></li>
+        
+        
+          <li><a href="/sl/">Slovenščina</a></li>
+        
+        
+          <li><a href="/sr/bitkoin-papir">Srpski</a></li>
+        
+        
+          <li><a href="/sv/bitcoinartikel">Svenska</a></li>
+        
+        </ul></li><li><ul>
+          <li><a href="/tr/">Türkçe</a></li>
+        
+        
+          <li><a href="/el/">Ελληνικά</a></li>
+        
+        
+          <li><a href="/bg/">български</a></li>
+        
+        
+          <li><a href="/ru/bitcoin-paper">Русский</a></li>
+        
+        
+          <li><a href="/uk/bitcoin-paper">Українська</a></li>
+        
+        
+          <li><a href="/hy/bitcoin-paper">Հայերեն</a></li>
+        
+        
+          <li><a href="/ar/">العربية</a></li>
+        
+        
+          <li><a href="/fa/">فارسی</a></li>
+        
+        
+          <li><a href="/he/">עברית</a></li>
+        
+        
+          <li><a href="/hi/">हिन्दी</a></li>
+        
+        
+          <li><a href="/ko/">한국어</a></li>
+        
+        
+          <li><a href="/km/bitcoin-paper">ខ្មែរ</a></li>
+        
+        
+          <li><a href="/ja/bitcoin-paper">日本語</a></li>
+        
+        
+          <li><a href="/zh_CN/bitcoin-paper">简体中文</a></li>
+        
+        
+          <li><a href="/zh_TW/">繁體中文</a></li>
+        
+      </ul></li>
+    </ul>
+  </li>
+</ul>
+
+  
+<div id="langselect" class="langselect">
+    <label for="select-input" class="center-select">
+        <select id="select-input" class="center-select__input" onchange="window.location=this.value;">
+            
+            <option value="/id/makalah-bitcoin" >Bahasa Indonesia</option>
+            
+            <option value="/ca/paper-bitcoin" >Català</option>
+            
+            <option value="/da/" >Dansk</option>
+            
+            <option value="/de/bitcoin-paper" >Deutsch</option>
+            
+            <option value="/en/bitcoin-paper"  selected="selected">English</option>
+            
+            <option value="/es/bitcoin-documento" >Español</option>
+            
+            <option value="/fr/" >Français</option>
+            
+            <option value="/it/documento-bitcoin" >Italiano</option>
+            
+            <option value="/hu/papir-bitcoin" >Magyar</option>
+            
+            <option value="/nl/bitcoin-document" >Nederlands</option>
+            
+            <option value="/pl/" >Polski</option>
+            
+            <option value="/pt_BR/bitcoin-paper" >Português Brasil</option>
+            
+            <option value="/ro/" >Română</option>
+            
+            <option value="/sl/" >Slovenščina</option>
+            
+            <option value="/sr/bitkoin-papir" >Srpski</option>
+            
+            <option value="/sv/bitcoinartikel" >Svenska</option>
+            
+            <option value="/tr/" >Türkçe</option>
+            
+            <option value="/el/" >Ελληνικά</option>
+            
+            <option value="/bg/" >български</option>
+            
+            <option value="/ru/bitcoin-paper" >Русский</option>
+            
+            <option value="/uk/bitcoin-paper" >Українська</option>
+            
+            <option value="/hy/bitcoin-paper" >Հայերեն</option>
+            
+            <option value="/ar/" >العربية</option>
+            
+            <option value="/fa/" >فارسی</option>
+            
+            <option value="/he/" >עברית</option>
+            
+            <option value="/hi/" >हिन्दी</option>
+            
+            <option value="/ko/" >한국어</option>
+            
+            <option value="/km/bitcoin-paper" >ខ្មែរ</option>
+            
+            <option value="/ja/bitcoin-paper" >日本語</option>
+            
+            <option value="/zh_CN/bitcoin-paper" >简体中文</option>
+            
+            <option value="/zh_TW/" >繁體中文</option>
+            
+        </select>
+        <span class="center-select__text">Language: <span class="is-capital">en</span></span>
+    </label>
+</div>
+
+</div></div>
+
+<div class="body">
+  
+
+<div class="breadcrumbs">
+  <div class="container">
+    
+  </div>
+</div>
+
+  
+
+<div id="content" class="content">
+  <div class="hero" style="padding-bottom: 10px">
+  <div class="container hero-container">
+    <h1>Bitcoin: A Peer-to-Peer Electronic Cash System</h1>
+    <p class="summary">The paper that first introduced Bitcoin</p>
+  </div>
+  <div class="herecomesbitcoin-astronaut-container">
+    <div class="herecomesbitcoin-astronaut">
+         <!--
+      This file is licensed under the MIT License (MIT) available on
+      https://opensource.org/licenses/MIT.
+   -->
+
+<lottie-player id="animation-astronaut" src="/json/astronaut.json" autoplay></lottie-player>
+
+    </div>
+  </div>
+  </div>
+
+<div class="bitcoin-paper">
+  <div class="container">
+    <p>Satoshi Nakamoto's original paper is still recommended reading for anyone studying how Bitcoin works. Choose which translation of the paper you want to read:</p>
+      <ul class="row card-row">
+
+        <li class="card bitcoin-paper-card">
+          <b>
+            <a class="language-link" href="/bitcoin.pdf">English (Original)</a>
+          </b>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+         <a class="language-link"
+           href="/files/bitcoin-paper/bitcoin_so.pdf">Af Soomaali</a>
+         <div>
+           <span>translated by</span>
+           <a href="https://cryptoYahan.com">CryptoYahan</a>, <a href="/files/bitcoin-paper/bitcoin_so_explanation.pdf">supplemental explanatory document</a>
+         </div>
+        </li>
+        
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_am.pdf">Հայերեն</a>
+          <div>
+            <span>translated by</span>
+            <span>Diana Sisakian</span>, sponsored by <a href="https://cleartalks.com">ClearTalks</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_id.pdf">Bahasa Indonesia</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/christahir">Christopher Tahir</a>,
+            Gregorius Airlangga, <a href="https://github.com/khendraw">K
+            Hendrawan</a>
+          </div>
+        </li>
+        
+         <li class="card bitcoin-paper-card">
+         <a class="language-link"
+           href="/files/bitcoin-paper/bitcoin_cz.pdf">Czech</a>
+         <div>
+           <span>translated by</span>
+           <a href="https://braiins.com/">braiins.com</a>
+         </div>
+        </li>
+        
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_de.pdf">Deutsch</a>
+          <div>
+            <span>translated by</span>
+            <span>Daniel Deckner</span>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_es.pdf">Español</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/breathingdog">Breathingdog</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_ca.pdf">Catalan</a>
+          <div>
+            <span>translated by</span>
+            <span>Vicent Sus,</span>
+            <a href="https://github.com/Martineet">Martí D</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_fr.pdf">Français</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/Arnaud-Francois-Fausse">Arnaud-François
+              Fausse</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_it.pdf">Italiano</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/terzim">Terzim</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_lt.pdf">Lietuvių Kalba</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/DDomas">Domas Dranginis</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_hu.pdf">Magyar Nyelv</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/Balaxi">Balaxi</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_mr.pdf">मराठी</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/shivajiambedkar">Shivaji Ambedkar</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_nl.pdf">Nederlands</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/Giftbitnl">GiftBitNL</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_no.pdf">Norsk (Bokmål)</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://kryptografen.no">Kryptografen.no</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_is.pdf">Íslenska</a>
+          <div>
+            <span>translated by</span>
+            PEGA Pool
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_pl.pdf">Polski</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/meeDamian">meeDamian</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_pt.pdf">Português</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/rhlinden">rhlinden</a>,
+            <a href="https://github.com/devdavidejesus">Davi de Jesus</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_pt_br.pdf">Português
+            Brasileiro</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://www.linkedin.com/in/rodrigosilvap">Rodrigo Silva
+              Pinto</a>,
+            <a href="https://github.com/devdavidejesus">Davi de Jesus</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_ro.pdf">Română</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://bitcointalk.org/index.php?action=profile;u=1285797">Gazeta Bitcoin</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_sk.pdf">Slovenčina</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/OndroS">Ondrej Sarnecký</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_sl.pdf">Slovenščina</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://bitcoin.si/">Bitcoin Association Slovenia</a>
+          </div>
+        </li>
+        
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_sr.pdf">српски</a>
+          <div>
+            <span>translated by</span>
+            <span>Božo Popović</span>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_fi.pdf">Suomen kieli</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://x.com/bio_bitcoin">Biocycle</a>,
+            <a href="https://x.com/LohkoKettu">LohkoKettu</a>,
+            <a href="https://x.com/locusf">Aleksi Suomalainen</a>,
+            <a href="https://x.com/AnttiMay">Antti Majakivi</a>,
+            <a href="https://x.com/OmniFinn">Niko Laamanen</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_se.pdf">Svenska</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/hanspandeya">hanspandeya</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_tr.pdf">Türkçe</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://www.linkedin.com/in/efecini/">Efe Cini</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_gr.pdf">ελληνικά</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/chdimosthenis">chdimosthenis</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_hi.pdf">मानक हिन्दी </a>
+          <div>
+            <span>translated by</span>
+            <a href="https://x.com/blockbitmedia">Praneet Jain</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_te.pdf">తెలుగు </a>
+          <div>
+            <span>translated by</span>
+            <span>Charaen</span>
+          </div>
+        </li>
+        
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_ur.pdf">اُردُو</a>
+          <div>
+            <span>translated by</span>
+            Muhammad Safdar Jamal
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_ta.pdf">தமிழ்</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://x.com/rajasahayajose">Raja Sahaya Jose</a>
+          </div>
+        </li>
+        
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_ml.pdf">മലയാളം</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://www.linkedin.com/in/neeludan">Hyder Ali Abdulla</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_iw.pdf">עברית</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://x.com/MeniRosenfeld">Meni Rosenfeld</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_ru.pdf">Русский</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/arvicco">Ar Vicco</a>, <a
+              href="https://github.com/nik0x01">Ivan Nikolaev</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_vi.pdf">Tiếng Việt</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/pcdinh">Pham Cong Dinh</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_uk.pdf">Yкраїнська</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://t.me/wtfbit">WTFBit</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_ar.pdf">العربية</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/alsayadi">Ahmed Alsayadi</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_fa.pdf">پارسی</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/ZeeAmini">ZeeAmini</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_ko.pdf">한국어</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/mincheolim">Mincheol Im</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_jp.pdf">日本語</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/cryptohakka">hakka</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_th.pdf">ภาษาไทย</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/PeeraphatHan">Peeraphat Hankongkaew</a>
+          </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+          <a class="language-link"
+            href="/files/bitcoin-paper/bitcoin_zh_cn.pdf">简化字</a>
+          <div>
+            <span>translated by</span>
+            <a href="https://github.com/shdxiang">shdxiang</a>,
+            <span>Bill Zhao</span>
+          </div>
+        </li>
+        
+        <li class="card bitcoin-paper-card">
+         <a class="language-link"
+           href="/files/bitcoin-paper/bitcoin_bn.pdf">বাংলা</a>
+         <div>
+           <span>translated by</span>
+           Shafiun Miraz,
+           <a href="https://github.com/tonmoy10ms">Tonmoy Sarkar</a>
+         </div>
+        </li>
+        
+        <li class="card bitcoin-paper-card">
+         <a class="language-link"
+           href="/files/bitcoin-paper/bitcoin_et.pdf">Estonian</a>
+         <div>
+           <span>translated by</span>
+           <a href="https://github.com/ekukxs">ekukxs</a>
+         </div>
+        </li>
+        
+        <li class="card bitcoin-paper-card">
+         <a class="language-link"
+           href="/files/bitcoin-paper/bitcoin_al.pdf">Albanian</a>
+         <div>
+           <span>translated by</span>
+           Tony Xhufi
+         </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+         <a class="language-link"
+           href="/files/bitcoin-paper/bitcoin_amh.pdf">አማርኛ</a>
+         <div>
+           <span>translated by</span>
+           <a href="https://x.com/Ecryptofficial">Ξ c r y p t o</a>
+         </div>
+        </li>
+        
+        <li class="card bitcoin-paper-card">
+         <a class="language-link"
+           href="/files/bitcoin-paper/bitcoin_hr.pdf">Croatian</a>
+         <div>
+           <span>translated by</span>
+           <a href="https://x.com/LuxBTC">LuxBTC</a>
+         </div>
+        </li>
+
+        <li class="card bitcoin-paper-card">
+         <a class="language-link"
+           href="/files/bitcoin-paper/bitcoin-braille.pdf">Braille</a>
+         <div>
+           <span>translated by</span>
+           <a href="https://github.com/11-tools/braille-bitcoin-whitepaper">@NeatNik</a>
+         </div>
+        </li>
+        
+        <li class="card bitcoin-paper-card">
+         <a class="language-link"
+           href="/files/bitcoin-paper/bitcoin_np.pdf">Nepali</a>
+         <div>
+           <span>translated by</span>
+           <a href="https://x.com/iamkrishnadahal">Krishna Dahal</a>, Bibek Koirala
+         </div>
+        </li>
+        
+        <li class="card bitcoin-paper-card">
+         <a class="language-link"
+           href="/files/bitcoin-paper/bitcoin_basque.pdf">Basque</a>
+         <div>
+           <span>translated by</span>
+           <a href="https://x.com/Blooma_Lorea">@Blooma_Lorea</a>
+         </div>
+        </li>
+
+      </ul>
+
+      <p>Do you want to translate the paper into your language? Visit the <a href="https://github.com/bitcoin-dot-org/bitcoin.org/blob/master/docs/assisting-with-translations.md#assisting-with-translations">Bitcoin white paper repository on GitHub</a> for instructions and <a href="https://github.com/bitcoin-dot-org/Bitcoin.org/issues/new">open an issue</a> if you have any questions.</p>
+
+  </div>
+</div>
+
+</div>
+
+  <div class="footer">
+    <div class="container">
+       
+
+<a class="logo-footer" href="/en/">
+  <img src="/img/icons/logo-footer.svg?1786010881" alt="Bitcoin">
+</a> 
+       
+
+<div class="row footer-row">
+  <div class="donate">
+    <div class="row donate-row">
+      <div>
+        <span class="footer-title">Support Bitcoin.org:</span>
+        <a onclick="openDonationModal()" class="donate-btn btn-bright">Donate</a>
+        <p class="donate-text">
+          <a class="donate-link" href="bitcoin:bc1qp6ejw8ptj9l9pkscmlf8fhhkrrjeawgpyjvtq8" target="_blank">bc1qp6ejw8ptj9l9pkscmlf8fhhkrrjeawgpyjvtq8</a>
+        </p>
+        
+      </div>
+    </div>
+  </div>
+
+  <div class="row footermenu">
+    <div class="footermenu-item footermenu-introduction">
+      <p class="footer-title">Introduction:</p>
+      <ul class="footermenu-list">
+        <li>
+          <a href="/en/bitcoin-for-individuals">Individuals</a>
+        </li>
+        <li>
+          <a href="/en/bitcoin-for-businesses">Businesses</a>
+        </li>
+        <li>
+          <a href="https://developer.bitcoin.org/">Developers</a>
+        </li>
+        <li>
+          <a href="/en/getting-started">Getting started</a>
+        </li>
+        <li>
+          <a href="/en/how-it-works">How it works</a>
+        </li>
+        <li>
+          <a href="/en/you-need-to-know">You need to know</a>
+        </li>
+        
+        <li class="active">
+          <a href="/en/bitcoin-paper">White paper</a>
+        </li>
+        
+      </ul>
+    </div>
+    
+    <div class="footermenu-item footermenu-resources">
+      <p class="footer-title">Resources:</p>
+      <ul class="footermenu-list">
+        <li>
+          <a href="/en/resources">Resources</a>
+        <li>
+          <a href="/en/exchanges">Exchanges</a>
+        </li>
+        <li>
+          <a href="/en/community">Community</a>
+        </li>
+        <li>
+          <a href="/en/vocabulary">Vocabulary
+          </a>
+        </li>
+        <li>
+          <a href="/en/events">Events</a>
+        </li>
+        
+        <li>
+          <a href="/en/bitcoin-core/">Bitcoin Core</a>
+        </li>
+        
+      </ul>
+    </div>
+    
+    <div class="footermenu-item footermenu-participate">
+      <p class="footer-title">Participate:</p>
+      <ul class="footermenu-list">
+        <li>
+          <a href="/en/support-bitcoin">Support Bitcoin</a>
+        <li id="buybitcoinfootermenulink" >
+          <a href="/en/buy">Buy Bitcoin</a>
+        </li>
+        <li id="sellbitcoinfootermenulink" >
+          <a href="/en/sell">Sell Bitcoin</a>
+        </li>
+        
+        <li>
+          <a href="/en/full-node">Running a full node</a>
+        </li>
+        
+        <li>
+          <a href="/en/development">Development</a>
+        </li>
+      </ul>
+    </div>
+    <div class="footermenu-item footermenu-other">
+      <p class="footer-title">Other:</p>
+      
+      <a href="/en/scams">Avoid Scams</a>
+      
+      <a href="/en/legal">Legal</a>
+      
+      <a href="/en/privacy">Privacy Policy</a>
+      
+      <a href="/en/press">Press</a>
+      <a href="/en/about-us">About bitcoin.org</a>
+      <a href="/en/blog">Blog</a>
+    </div>
+  </div>
+</div>
+ 
+       
+
+<div class="footersponsor">
+  <!--<div><span>A community website sponsored by</span> <a href="https://bitcoinfoundation.org/"><img src="/img/brand/bitcoinfoundation.png?1786010881" alt="Bitcoin Foundation"></a></div>-->
+</div>
+
+    </div>
+    
+
+<div class="footer-bottom">
+  <div class="container">
+    <div class="row footer-bottom-row">
+      <div class="footerlicense">© Bitcoin Project 2009-2026 Released under the <a href="https://opensource.org/licenses/mit-license.php" target="_blank">MIT license</a></div>
+      <div class="row footer-status-block">
+        <a href="/en/alerts" class="statusmenu">Network Status</a>
+        
+<ul class="lang is-expand">
+  <li><a>English</a>
+  <ul>
+    <li><ul>
+      
+      
+        
+          <li><a href="/id/makalah-bitcoin">Bahasa Indonesia</a></li>
+        
+        
+          <li><a href="/ca/paper-bitcoin">Català</a></li>
+        
+        
+          <li><a href="/da/">Dansk</a></li>
+        
+        
+          <li><a href="/de/bitcoin-paper">Deutsch</a></li>
+        
+        
+          <li><a href="/en/bitcoin-paper" class="active">English</a></li>
+        
+        
+          <li><a href="/es/bitcoin-documento">Español</a></li>
+        
+        
+          <li><a href="/fr/">Français</a></li>
+        
+        
+          <li><a href="/it/documento-bitcoin">Italiano</a></li>
+        
+        
+          <li><a href="/hu/papir-bitcoin">Magyar</a></li>
+        
+        
+          <li><a href="/nl/bitcoin-document">Nederlands</a></li>
+        
+        
+          <li><a href="/pl/">Polski</a></li>
+        
+        
+          <li><a href="/pt_BR/bitcoin-paper">Português Brasil</a></li>
+        
+        
+          <li><a href="/ro/">Română</a></li>
+        
+        
+          <li><a href="/sl/">Slovenščina</a></li>
+        
+        
+          <li><a href="/sr/bitkoin-papir">Srpski</a></li>
+        
+        
+          <li><a href="/sv/bitcoinartikel">Svenska</a></li>
+        
+        </ul></li><li><ul>
+          <li><a href="/tr/">Türkçe</a></li>
+        
+        
+          <li><a href="/el/">Ελληνικά</a></li>
+        
+        
+          <li><a href="/bg/">български</a></li>
+        
+        
+          <li><a href="/ru/bitcoin-paper">Русский</a></li>
+        
+        
+          <li><a href="/uk/bitcoin-paper">Українська</a></li>
+        
+        
+          <li><a href="/hy/bitcoin-paper">Հայերեն</a></li>
+        
+        
+          <li><a href="/ar/">العربية</a></li>
+        
+        
+          <li><a href="/fa/">فارسی</a></li>
+        
+        
+          <li><a href="/he/">עברית</a></li>
+        
+        
+          <li><a href="/hi/">हिन्दी</a></li>
+        
+        
+          <li><a href="/ko/">한국어</a></li>
+        
+        
+          <li><a href="/km/bitcoin-paper">ខ្មែរ</a></li>
+        
+        
+          <li><a href="/ja/bitcoin-paper">日本語</a></li>
+        
+        
+          <li><a href="/zh_CN/bitcoin-paper">简体中文</a></li>
+        
+        
+          <li><a href="/zh_TW/">繁體中文</a></li>
+        
+      </ul></li>
+    </ul>
+  </li>
+</ul>
+ 
+        <div id="footer-langselect" class="footer-langselect langselect">
+          <label for="select-input-footer" class="center-select">
+            <select class="center-select__input" onchange="window.location=this.value; ">
+              
+              <option value="/id/makalah-bitcoin" >Bahasa Indonesia</option>
+              
+              <option value="/ca/paper-bitcoin" >Català</option>
+              
+              <option value="/da/" >Dansk</option>
+              
+              <option value="/de/bitcoin-paper" >Deutsch</option>
+              
+              <option value="/en/bitcoin-paper"  selected="selected">English</option>
+              
+              <option value="/es/bitcoin-documento" >Español</option>
+              
+              <option value="/fr/" >Français</option>
+              
+              <option value="/it/documento-bitcoin" >Italiano</option>
+              
+              <option value="/hu/papir-bitcoin" >Magyar</option>
+              
+              <option value="/nl/bitcoin-document" >Nederlands</option>
+              
+              <option value="/pl/" >Polski</option>
+              
+              <option value="/pt_BR/bitcoin-paper" >Português Brasil</option>
+              
+              <option value="/ro/" >Română</option>
+              
+              <option value="/sl/" >Slovenščina</option>
+              
+              <option value="/sr/bitkoin-papir" >Srpski</option>
+              
+              <option value="/sv/bitcoinartikel" >Svenska</option>
+              
+              <option value="/tr/" >Türkçe</option>
+              
+              <option value="/el/" >Ελληνικά</option>
+              
+              <option value="/bg/" >български</option>
+              
+              <option value="/ru/bitcoin-paper" >Русский</option>
+              
+              <option value="/uk/bitcoin-paper" >Українська</option>
+              
+              <option value="/hy/bitcoin-paper" >Հայերեն</option>
+              
+              <option value="/ar/" >العربية</option>
+              
+              <option value="/fa/" >فارسی</option>
+              
+              <option value="/he/" >עברית</option>
+              
+              <option value="/hi/" >हिन्दी</option>
+              
+              <option value="/ko/" >한국어</option>
+              
+              <option value="/km/bitcoin-paper" >ខ្មែរ</option>
+              
+              <option value="/ja/bitcoin-paper" >日本語</option>
+              
+              <option value="/zh_CN/bitcoin-paper" >简体中文</option>
+              
+              <option value="/zh_TW/" >繁體中文</option>
+              
+            </select>
+            <span class="center-select__text">en</span>
+          </label>
+        </div>
+      </div>
+<!--      <div class="row">  -->
+        
+<!--    </div> -->
+    </div>
+  </div>
+</div>
+
+  </div>
+  
+  
+</div>
+
+
+
+<script type="text/javascript">
+  fallbackSVG();
+  addAnchorLinks();
+  trackOutgoingLinks();
+  toggleDarkMode();
+  handlePageRedirect( false ,  false );
+</script>
+
+
+
+
+
+
+</body>
+
+</html>

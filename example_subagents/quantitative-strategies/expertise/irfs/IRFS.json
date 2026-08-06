@@ -3,10 +3,10 @@
   "subagent_name": "quantitative-strategies",
   "episodes": [
     {
-      "episode_id": "37db561e-9060-4185-9d7f-0036c45d55a0",
-      "recorded_at": "2026-08-06T14:42:26.276323Z",
-      "category": "verification",
-      "procedure": "Validate output format before saving",
+      "episode_id": "007d76d2-b20b-43c0-98ec-7a7d309edde1",
+      "recorded_at": "2026-08-06T16:05:07Z",
+      "category": "source-selection",
+      "procedure": "Prefer primary sources",
       "result": "worked"
     }
   ]

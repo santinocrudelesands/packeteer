@@ -3,10 +3,10 @@
   "subagent_name": "macro-economics",
   "episodes": [
     {
-      "episode_id": "ec341c75-2c7c-4ef6-8c9e-b720a018a4e9",
-      "recorded_at": "2026-08-06T14:42:26.400510Z",
-      "category": "verification",
-      "procedure": "Validate output format before saving",
+      "episode_id": "062efced-aaf2-4b99-bf27-cef64161dd08",
+      "recorded_at": "2026-08-06T16:03:27Z",
+      "category": "source-selection",
+      "procedure": "Prefer primary sources",
       "result": "worked"
     }
   ]

@@ -4,17 +4,17 @@
   "memory_policy": "operational-only",
   "procedures": [
     {
-      "id": "17d80c8e31f9b0c3e98920bf8254cf66be43882fb2a267d5828b3be03f8ac825",
-      "category": "verification",
-      "procedure": "Validate output format before saving",
+      "id": "7ac4588ba6c6a95cd9913565e6ac485666498a994b3b728620b51e7dcee8bc75",
+      "category": "source-selection",
+      "procedure": "Prefer primary sources",
       "result": "worked"
     }
   ],
   "sync": {
-    "last_observed_at": "2026-08-06T14:46:20.859643+00:00",
+    "last_observed_at": "2025-02-14T00:00:00.000000000+00:00",
     "status": "reconciled",
     "evidence_ids": [
-      "17d80c8e31f9b0c3e98920bf8254cf66be43882fb2a267d5828b3be03f8ac825"
+      "7ac4588ba6c6a95cd9913565e6ac485666498a994b3b728620b51e7dcee8bc75"
     ]
   }
 }

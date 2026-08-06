@@ -3,18 +3,11 @@
   "subagent_name": "equity-fundamentals",
   "episodes": [
     {
-      "episode_id": "02b3d796-4a8e-4545-8061-5996a6a9b97f",
-      "recorded_at": "2026-08-06T14:41:15.869467Z",
-      "category": "verification",
-      "procedure": "Validate output format before saving",
-      "result": "worked"
-    },
-    {
-      "episode_id": "e1152b69-f19e-4a55-a133-c05027e987e1",
-      "recorded_at": "2026-08-06T14:42:25.433791Z",
-      "category": "verification",
-      "procedure": "Validate output format before saving",
-      "result": "worked"
+      "episode_id": "e9c45483-258e-4984-b9a2-9b17720bdef3",
+      "recorded_at": "2026-08-06T16:03:01.870075Z",
+      "category": "error-recovery",
+      "procedure": "Stop when required evidence is unavailable",
+      "result": "failed"
     }
   ]
 }

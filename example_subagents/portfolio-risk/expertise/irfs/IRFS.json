@@ -3,10 +3,10 @@
   "subagent_name": "portfolio-risk",
   "episodes": [
     {
-      "episode_id": "5c9c8adc-cf6e-4bb6-9ecd-5c56458b77bc",
-      "recorded_at": "2026-08-06T14:42:28.846615Z",
-      "category": "verification",
-      "procedure": "Validate output format before saving",
+      "episode_id": "7b4c0d3e-9b68-4d9b-9b8d-6c0c4b1f8a21",
+      "recorded_at": "2025-02-14T00:00:00Z",
+      "category": "source-selection",
+      "procedure": "Prefer primary sources",
       "result": "worked"
     }
   ]

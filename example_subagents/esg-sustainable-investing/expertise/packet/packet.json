@@ -4,17 +4,17 @@
   "memory_policy": "operational-only",
   "procedures": [
     {
-      "id": "17d80c8e31f9b0c3e98920bf8254cf66be43882fb2a267d5828b3be03f8ac825",
-      "category": "verification",
-      "procedure": "Validate output format before saving",
+      "id": "941ecf5fcca7d1ca5027cd50b61cab7b83f9fa4490820d7bb81441e62ececb62",
+      "category": "error-recovery",
+      "procedure": "Stop when required evidence is unavailable",
       "result": "worked"
     }
   ],
   "sync": {
-    "last_observed_at": "2026-08-06T14:46:20.860257+00:00",
+    "last_observed_at": "2026-08-06T16:03:21.000000000+00:00",
     "status": "reconciled",
     "evidence_ids": [
-      "17d80c8e31f9b0c3e98920bf8254cf66be43882fb2a267d5828b3be03f8ac825"
+      "941ecf5fcca7d1ca5027cd50b61cab7b83f9fa4490820d7bb81441e62ececb62"
     ]
   }
 }

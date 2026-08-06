@@ -3,11 +3,11 @@
   "subagent_name": "technical-markets",
   "episodes": [
     {
-      "episode_id": "0aa2c12d-6153-4e8b-9271-50069e527680",
-      "recorded_at": "2026-08-06T14:42:33.782346Z",
+      "episode_id": "118e9c98-aa0f-45b9-885a-e69bcfe0a743",
+      "recorded_at": "2026-08-06T16:03:00.453636Z",
       "category": "verification",
-      "procedure": "Validate output format before saving",
-      "result": "worked"
+      "procedure": "Stop when required evidence is unavailable",
+      "result": "unknown"
     }
   ]
 }

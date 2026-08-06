@@ -3,10 +3,10 @@
   "subagent_name": "commodities-energy",
   "episodes": [
     {
-      "episode_id": "35b2f272-33cd-4ebc-8122-f5b219eec585",
-      "recorded_at": "2026-08-06T14:42:31.361121Z",
+      "episode_id": "b3e0a0eb-56b4-4d68-b9bc-bc44561c4941",
+      "recorded_at": "2026-08-06T16:05:02.268665Z",
       "category": "verification",
-      "procedure": "Validate output format before saving",
+      "procedure": "Separate observations from assumptions",
       "result": "worked"
     }
   ]

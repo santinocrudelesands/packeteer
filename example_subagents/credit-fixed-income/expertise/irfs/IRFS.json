@@ -3,10 +3,10 @@
   "subagent_name": "credit-fixed-income",
   "episodes": [
     {
-      "episode_id": "867598d2-3627-4450-9e15-361f50002d08",
-      "recorded_at": "2026-08-06T14:42:28.640692Z",
-      "category": "verification",
-      "procedure": "Validate output format before saving",
+      "episode_id": "bf09af00-f61e-4878-857e-e8508b95ba86",
+      "recorded_at": "2026-08-06T16:05:33.647090Z",
+      "category": "source-selection",
+      "procedure": "Prefer primary sources",
       "result": "worked"
     }
   ]
