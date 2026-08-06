@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "agents": [
+    {"name":"commodities-energy","tools":["read","write","edit","bash","grep","find","ls"],"skills":["irfs"]},
+    {"name":"credit-fixed-income","tools":["read","write","edit","bash","grep","find","ls"],"skills":["irfs"]},
+    {"name":"digital-assets","tools":["read","write","edit","bash","grep","find","ls"],"skills":["irfs"]},
+    {"name":"equity-fundamentals","tools":["read","write","edit","bash","grep","find","ls"],"skills":["irfs"]},
+    {"name":"esg-sustainable-investing","tools":["read","write","edit","bash","grep","find","ls"],"skills":["irfs"]},
+    {"name":"foreign-exchange","tools":["read","write","edit","bash","grep","find","ls"],"skills":["irfs"]},
+    {"name":"macro-economics","tools":["read","write","edit","bash","grep","find","ls"],"skills":["irfs"]},
+    {"name":"portfolio-risk","tools":["read","write","edit","bash","grep","find","ls"],"skills":["irfs"]},
+    {"name":"quantitative-strategies","tools":["read","write","edit","bash","grep","find","ls"],"skills":["irfs"]},
+    {"name":"technical-markets","tools":["read","write","edit","bash","grep","find","ls"],"skills":["irfs"]}
+  ]
+}

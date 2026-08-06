@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Read procedures and capabilities, producing review candidates without writing."""
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+from neo4j_common import database, driver
+
+
+def words(value):
+    return {word for word in re.findall(r"[a-z0-9]+", value.lower()) if len(word) > 2}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("capabilities", help="Capabilities JSON file")
+    args = parser.parse_args()
+    try:
+        catalog = json.loads(Path(args.capabilities).read_text(encoding="utf-8"))
+        agents = catalog["agents"]
+        if not isinstance(agents, list):
+            raise ValueError("catalog agents must be an array")
+        with driver() as neo4j:
+            with neo4j.session(database=database()) as session:
+                rows = [dict(row) for row in session.run(
+                    """
+                    MATCH (p:Procedure)
+                    WHERE p.allowed = true AND p.text IS NOT NULL AND trim(p.text) <> ''
+                    OPTIONAL MATCH (e:OperationalEpisode)-[:OBSERVED_PROCEDURE]->(p)
+                    RETURN p.procedure_key AS procedure_key, p.text AS text,
+                           collect(DISTINCT e.episode_id) AS source_episode_ids
+                    ORDER BY p.procedure_key
+                    """
+                )]
+                existing = {(row["agent_slug"], row["procedure_key"]) for row in session.run(
+                    """
+                    MATCH (a:Agent)-[:RECORDED]->(:OperationalEpisode)-[:OBSERVED_PROCEDURE]->(p:Procedure)
+                    RETURN a.slug AS agent_slug, p.procedure_key AS procedure_key
+                    """
+                )}
+    except Exception as error:
+        print(f"scan failed: {error}", file=sys.stderr)
+        return 1
+
+    candidates = []
+    for procedure in rows:
+        procedure_words = words(procedure["text"])
+        for agent in agents:
+            name = agent.get("name")
+            capabilities = set(agent.get("tools", [])) | set(agent.get("skills", []))
+            capability_words = words(" ".join(capabilities))
+            overlap = sorted(procedure_words & capability_words)
+            if (name, procedure["procedure_key"]) not in existing:
+                candidates.append({
+                    "agent": name,
+                    "procedure_key": procedure["procedure_key"],
+                    "source_episode_ids": [item for item in procedure["source_episode_ids"] if item],
+                    "lexical_signals": overlap,
+                    "review_required": True,
+                })
+
+    json.dump({"candidates": candidates}, sys.stdout, indent=2)
+    sys.stdout.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
