@@ -188,8 +188,10 @@ class GraphTests(unittest.TestCase):
 class RepositoryExamplesTests(unittest.TestCase):
     def test_examples_still_match_closed_operational_schemas(self):
         root = ROOT / "example_subagents"
-        self.assertEqual(len(monitor.known_agents(root)), 10)
-        for agent in monitor.known_agents(root):
+        agents = monitor.known_agents(root)
+        self.assertTrue(agents)
+        self.assertEqual(agents, sorted(agents))
+        for agent in agents:
             watcher.validate_irfs(root / agent / "expertise" / "irfs" / "IRFS.json", root)
             monitor.validate_packet(root / agent / "expertise" / "packet" / "packet.json", agent)
 

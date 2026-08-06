@@ -1,19 +1,16 @@
 # Example financial research subagents
 
-Each of the ten directories is a self-contained Gondolin workspace containing only `.pi/` and `expertise/`. Financial research is ephemeral; only subject-independent operational process lessons may be written to `expertise/irfs/IRFS.json` or the operational-only `expertise/packet/packet.json`.
+Each subdirectory is a self-contained Gondolin workspace containing only `.pi/` and `expertise/`. Add or remove subagent directories freely; the watcher, reconciler, and launcher discover them from the filesystem.
 
-Agents:
+A valid research subagent directory must contain:
 
-- `equity-fundamentals`
-- `macro-economics`
-- `credit-fixed-income`
-- `quantitative-strategies`
-- `technical-markets`
-- `commodities-energy`
-- `foreign-exchange`
-- `digital-assets`
-- `esg-sustainable-investing`
-- `portfolio-risk`
+- `.pi/agents/research-system.md`
+- `.pi/extensions/gondolin/`
+- `.pi/skills/irfs/`
+- `expertise/irfs/IRFS.json`
+- `expertise/packet/packet.json`
+
+The `subagent_name` in both JSON files must match the directory name. Financial research is ephemeral; only subject-independent operational process lessons may be written to the IRFS or operational-only packet.
 
 Launch one from the repository root:
 

@@ -1,6 +1,6 @@
 # Packeteer
 
-Ten Gondolin-isolated financial research agents live in `example_subagents/`. Research output is ephemeral; persistent memory is restricted to allowlisted operational procedures.
+Gondolin-isolated financial research agents live in `example_subagents/`. Add or remove valid agent directories without changing the codebase. Research output is ephemeral; persistent memory is restricted to allowlisted operational procedures.
 
 ```text
 example_subagents/<agent>/   isolated workspace: only .pi and expertise

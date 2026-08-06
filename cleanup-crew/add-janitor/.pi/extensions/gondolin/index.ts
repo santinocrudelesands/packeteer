@@ -19,6 +19,8 @@
  *   - QEMU installed (for example, `brew install qemu` on macOS)
  */
 
+import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { ReadonlyProvider, RealFSProvider, VM } from "@earendil-works/gondolin";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -59,6 +61,27 @@ function stripAtPrefix(value: string): string {
 
 function toPosix(value: string): string {
 	return value.split(path.sep).join(path.posix.sep);
+}
+
+async function createCapabilitiesCatalog(subagentsRoot: string): Promise<string> {
+	const entries = await fs.readdir(subagentsRoot, { withFileTypes: true });
+	const agents = entries
+		.filter((entry) => entry.isDirectory() && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.name))
+		.filter((entry) => entry.name !== "capabilities")
+		.filter((entry) => entry.name !== "")
+		.map((entry) => ({
+			name: entry.name,
+			tools: ["read", "write", "edit", "bash", "grep", "find", "ls"],
+			skills: ["irfs"],
+		}))
+		.sort((left, right) => left.name.localeCompare(right.name));
+	const catalogRoot = await fs.mkdtemp(path.join(os.tmpdir(), "packeteer-capabilities-"));
+	await fs.writeFile(
+		path.join(catalogRoot, "agent-capabilities.json"),
+		JSON.stringify({ schema_version: 1, agents }, null, 2) + "\n",
+		"utf8",
+	);
+	return catalogRoot;
 }
 
 function isInsideHostPath(root: string, value: string): boolean {
@@ -378,7 +401,7 @@ export default function (pi: ExtensionAPI) {
 		NEO4J_PASSWORD: process.env.NEO4J_PASSWORD,
 		NEO4J_DATABASE: process.env.NEO4J_DATABASE,
 	};
-	const capabilitiesRoot = path.resolve(localCwd, "../../example_subagents/capabilities");
+	const subagentsRoot = path.resolve(localCwd, "../../example_subagents");
 	const localRead = createReadTool(localCwd);
 	const localWrite = createWriteTool(localCwd);
 	const localEdit = createEditTool(localCwd);
@@ -393,6 +416,7 @@ export default function (pi: ExtensionAPI) {
 
 	async function startVm(ctx?: ExtensionContext): Promise<VM> {
 		ctx?.ui.setStatus("gondolin", ctx.ui.theme.fg("accent", `Gondolin: starting ${GUEST_WORKSPACE}`));
+		const capabilitiesRoot = await createCapabilitiesCatalog(subagentsRoot);
 		const created = await VM.create({
 			sessionLabel: `pi ${path.basename(localCwd)}`,
 			tcp: usesLocalNeo4j ? { hosts: { "neo4j.host:7687": "127.0.0.1:7687" } } : undefined,
