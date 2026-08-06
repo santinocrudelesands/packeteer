@@ -1,0 +1,17 @@
+{
+  "name": "pi-agent-browser-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pi extension for Vercel Labs agent-browser",
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "dependencies": {
+    "@earendil-works/gondolin": "^0.12.0",
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  }
+}

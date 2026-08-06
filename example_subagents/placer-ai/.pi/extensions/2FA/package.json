@@ -1,0 +1,15 @@
+{
+  "name": "pi-2fa",
+  "private": true,
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "dependencies": {
+    "@earendil-works/gondolin": "^0.12.0",
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  }
+}

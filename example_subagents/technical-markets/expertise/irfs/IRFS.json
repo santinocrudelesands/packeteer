@@ -1,13 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "subagent_name": "technical-markets",
-  "episodes": [
-    {
-      "episode_id": "118e9c98-aa0f-45b9-885a-e69bcfe0a743",
-      "recorded_at": "2026-08-06T16:03:00.453636Z",
-      "category": "verification",
-      "procedure": "Stop when required evidence is unavailable",
-      "result": "unknown"
-    }
-  ]
+  "episodes": []
 }

@@ -29,7 +29,16 @@ GROUP_PREFIX = "operational-memory-"
 CATEGORIES = {"workflow", "tooling", "source-selection", "verification", "error-recovery", "coordination"}
 RESULTS = {"worked", "failed", "mixed", "unknown"}
 TOP_LEVEL_KEYS = {"schema_version", "subagent_name", "episodes"}
-EPISODE_KEYS = {"episode_id", "recorded_at", "category", "procedure", "result"}
+EPISODE_KEYS = {
+    "episode_id", "recorded_at", "category", "procedure", "result",
+    "action_taken", "error_encountered", "lesson", "prevention",
+}
+OPERATIONAL_TEXT_FIELDS = ("action_taken", "error_encountered", "lesson", "prevention")
+FORBIDDEN_MEMORY_TERMS = re.compile(
+    r"(?i)\b(?:ticker|company|stock|share|price|valuation|forecast|revenue|earnings|profit|"
+    r"investment|recommendation|thesis|market[- ]cap|financial metric|target price)\b"
+)
+URL_PATTERN = re.compile(r"(?i)(?:https?://|www\.)")
 # A closed vocabulary is the firewall. Arbitrary prose cannot be classified safely
 # with keywords, so it is never persisted.
 ALLOWED_PROCEDURES = {
@@ -104,6 +113,12 @@ def validate_episode(episode):
         raise ValueError("invalid operational category or result")
     if not valid_procedure(_plain_string(episode["procedure"], "procedure")):
         raise ValueError("financial-memory firewall rejected procedure. Allowed procedures: " + procedure_policy())
+    for field in OPERATIONAL_TEXT_FIELDS:
+        value = _plain_string(episode[field], field, 500)
+        if URL_PATTERN.search(value) or FORBIDDEN_MEMORY_TERMS.search(value):
+            raise ValueError(f"financial-memory firewall rejected {field}")
+    if episode["error_encountered"].strip().lower() == "none" and episode["result"] == "failed":
+        raise ValueError("failed episodes must describe the operational error encountered")
     return episode
 
 
@@ -112,8 +127,8 @@ def validate_irfs(path, root=AGENTS_ROOT):
     agent = agent_from_path(path, root)
     with Path(path).open(encoding="utf-8") as file:
         data = json.load(file)
-    if not isinstance(data, dict) or set(data) != TOP_LEVEL_KEYS or data.get("schema_version") != 1:
-        raise ValueError("IRFS must use operational schema version 1 with no extra fields")
+    if not isinstance(data, dict) or set(data) != TOP_LEVEL_KEYS or data.get("schema_version") != 2:
+        raise ValueError("IRFS must use operational schema version 2 with no extra fields")
     if data.get("subagent_name") != agent:
         raise ValueError(f"subagent_name must match containing directory: {agent}")
     if not isinstance(data.get("episodes"), list):
@@ -153,11 +168,19 @@ ON CREATE SET e.agent_slug = $agent_slug,
               e.group_id = $group_id,
               e.category = $category,
               e.result = $result,
+              e.action_taken = $action_taken,
+              e.error_encountered = $error_encountered,
+              e.lesson = $lesson,
+              e.prevention = $prevention,
               e.recorded_at = datetime($recorded_at)
 WITH a, e
 WHERE e.agent_slug = $agent_slug AND e.group_id = $group_id
 SET e.category = $category,
     e.result = $result,
+    e.action_taken = $action_taken,
+    e.error_encountered = $error_encountered,
+    e.lesson = $lesson,
+    e.prevention = $prevention,
     e.recorded_at = datetime($recorded_at)
 MERGE (p:Procedure {procedure_key: $procedure_key})
 SET p.text = $procedure_text,
@@ -186,6 +209,10 @@ def write_episode(driver, agent, episode):
         "episode_id": episode["episode_id"],
         "category": episode["category"],
         "result": episode["result"],
+        "action_taken": episode["action_taken"],
+        "error_encountered": episode["error_encountered"],
+        "lesson": episode["lesson"],
+        "prevention": episode["prevention"],
         "recorded_at": episode["recorded_at"],
         "procedure_key": procedure_key(episode["procedure"]),
         "procedure_text": episode["procedure"],

@@ -20,7 +20,13 @@
  */
 
 import path from "node:path";
-import { RealFSProvider, VM } from "@earendil-works/gondolin";
+import {
+	ERRNO,
+	ReadonlyProvider,
+	RealFSProvider,
+	VM,
+	VirtualProviderClass,
+} from "@earendil-works/gondolin";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	type BashOperations,
@@ -46,6 +52,66 @@ import {
 
 const GUEST_WORKSPACE = "/workspace";
 const DEFAULT_GREP_LIMIT = 100;
+const IRFS_GUEST_PATH = `${GUEST_WORKSPACE}/expertise/irfs`;
+const PACKET_GUEST_PATH = `${GUEST_WORKSPACE}/expertise/packet`;
+
+/** Allows metadata inspection and writes, but never file-content reads. */
+class WriteOnlyProvider extends VirtualProviderClass {
+	private readonly backend: any;
+
+	constructor(backend: any) {
+		super();
+		this.backend = backend;
+	}
+
+	get readonly() { return false; }
+	get supportsSymlinks() { return this.backend.supportsSymlinks; }
+	get supportsWatch() { return this.backend.supportsWatch; }
+
+	private denyRead(path: string): never {
+		const error = new Error(`IRFS is write-only: ${path}`) as NodeJS.ErrnoException;
+		error.code = "EACCES";
+		error.errno = ERRNO.EACCES;
+		throw error;
+	}
+
+	async open(path: string, flags: string, mode?: number) {
+		if (/[r+]/.test(flags)) return this.denyRead(path);
+		return this.backend.open(path, flags, mode);
+	}
+	openSync(path: string, flags: string, mode?: number) {
+		if (/[r+]/.test(flags)) return this.denyRead(path);
+		return this.backend.openSync(path, flags, mode);
+	}
+	stat(path: string, options?: object) { return this.backend.stat(path, options); }
+	statSync(path: string, options?: object) { return this.backend.statSync(path, options); }
+	lstat(path: string, options?: object) { return this.backend.lstat(path, options); }
+	lstatSync(path: string, options?: object) { return this.backend.lstatSync(path, options); }
+	readdir(path: string, options?: object) { return this.backend.readdir(path, options); }
+	readdirSync(path: string, options?: object) { return this.backend.readdirSync(path, options); }
+	mkdir(path: string, options?: object) { return this.backend.mkdir(path, options); }
+	mkdirSync(path: string, options?: object) { return this.backend.mkdirSync(path, options); }
+	rmdir(path: string) { return this.backend.rmdir(path); }
+	rmdirSync(path: string) { return this.backend.rmdirSync(path); }
+	unlink(path: string) { return this.backend.unlink(path); }
+	unlinkSync(path: string) { return this.backend.unlinkSync(path); }
+	rename(oldPath: string, newPath: string) { return this.backend.rename(oldPath, newPath); }
+	renameSync(oldPath: string, newPath: string) { return this.backend.renameSync(oldPath, newPath); }
+	link(existingPath: string, newPath: string) { return this.backend.link(existingPath, newPath); }
+	linkSync(existingPath: string, newPath: string) { return this.backend.linkSync(existingPath, newPath); }
+	readlink(path: string, options?: object) { return this.backend.readlink(path, options); }
+	readlinkSync(path: string, options?: object) { return this.backend.readlinkSync(path, options); }
+	realpath(path: string, options?: object) { return this.backend.realpath(path, options); }
+	realpathSync(path: string, options?: object) { return this.backend.realpathSync(path, options); }
+	access(path: string, mode?: number) { return this.backend.access(path, mode); }
+	accessSync(path: string, mode?: number) { return this.backend.accessSync(path, mode); }
+	statfs(path: string) { return this.backend.statfs(path); }
+	watch(path: string, options?: object, listener?: (...args: unknown[]) => void) { return this.backend.watch(path, options, listener); }
+	watchAsync(path: string, options?: object, listener?: (...args: unknown[]) => void) { return this.backend.watchAsync(path, options, listener); }
+	watchFile(path: string, options?: object, listener?: (...args: unknown[]) => void) { return this.backend.watchFile(path, options, listener); }
+	unwatchFile(path: string, listener?: (...args: unknown[]) => void) { return this.backend.unwatchFile(path, listener); }
+	close() { return this.backend.close(); }
+}
 
 type TextToolResult<TDetails> = {
 	content: Array<{ type: "text"; text: string }>;
@@ -383,6 +449,12 @@ export default function (pi: ExtensionAPI) {
 			vfs: {
 				mounts: {
 					[GUEST_WORKSPACE]: new RealFSProvider(localCwd),
+					[IRFS_GUEST_PATH]: new WriteOnlyProvider(
+						new RealFSProvider(path.join(localCwd, "expertise", "irfs")),
+					),
+					[PACKET_GUEST_PATH]: new ReadonlyProvider(
+						new RealFSProvider(path.join(localCwd, "expertise", "packet")),
+					),
 				},
 			},
 		});

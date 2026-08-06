@@ -1,20 +1,11 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "subagent_name": "equity-fundamentals",
   "memory_policy": "operational-only",
-  "procedures": [
-    {
-      "id": "320effccbdf8f02b09437e43a23f2bea496d9f40cdbc9dab6dea4926072a5aaa",
-      "category": "error-recovery",
-      "procedure": "Stop when required evidence is unavailable",
-      "result": "failed"
-    }
-  ],
+  "procedures": [],
   "sync": {
-    "last_observed_at": "2026-08-06T16:03:01.870075000+00:00",
-    "status": "reconciled",
-    "evidence_ids": [
-      "320effccbdf8f02b09437e43a23f2bea496d9f40cdbc9dab6dea4926072a5aaa"
-    ]
+    "last_observed_at": null,
+    "status": "unchanged",
+    "evidence_ids": []
   }
 }

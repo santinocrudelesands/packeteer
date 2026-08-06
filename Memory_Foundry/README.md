@@ -19,9 +19,11 @@ The graph contains only:
 (:Agent)-[:RECORDED]->(:OperationalEpisode)-[:OBSERVED_PROCEDURE]->(:Procedure)
 ```
 
+Packets are schema version 2. Each reusable procedure is a packet section with an `episodes` array containing the complete operational evidence for every episode that observed that procedure. Procedure sections are deduplicated; episode evidence is not.
+
 `Agent` and `OperationalEpisode` use `group_id=operational-memory-<agent>`. `Procedure` is a shared allowlisted catalog node and has no `group_id`. Ingestion uses unique constraints for `Agent.slug`, `OperationalEpisode.episode_id`, and `Procedure.procedure_key`, plus `MERGE` for both relationships. Repeated ingestion is idempotent, and an episode ID already owned by another agent is rejected.
 
-Packet generation starts from the target agent and checks both episode routing fields:
+Packet generation starts from the target agent, checks both episode routing fields, and carries the complete episode evidence into the packet:
 
 ```cypher
 MATCH (a:Agent {slug: $agent_slug})-[:RECORDED]->(e:OperationalEpisode)

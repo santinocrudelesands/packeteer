@@ -20,7 +20,16 @@ for required in \
 done
 shift
 cd "$WORKSPACE"
+
+# Load the required Gondolin extension plus any optional extensions installed
+# in this agent workspace. This keeps agent discovery filesystem-driven.
+extensions=(--extension "$WORKSPACE/.pi/extensions/gondolin")
+for extension in "$WORKSPACE/.pi/extensions"/*; do
+  [[ -d "$extension" && "$(basename "$extension")" != "gondolin" ]] || continue
+  extensions+=(--extension "$extension")
+done
+
 exec pi --print --no-session --name "$AGENT" --no-extensions --no-context-files --no-skills \
   --skill "$WORKSPACE/.pi/skills/irfs" \
-  --extension "$WORKSPACE/.pi/extensions/gondolin" \
+  "${extensions[@]}" \
   --append-system-prompt "$WORKSPACE/.pi/agents/research-system.md" "$@"

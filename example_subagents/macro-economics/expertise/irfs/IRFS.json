@@ -1,13 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "subagent_name": "macro-economics",
-  "episodes": [
-    {
-      "episode_id": "062efced-aaf2-4b99-bf27-cef64161dd08",
-      "recorded_at": "2026-08-06T16:03:27Z",
-      "category": "source-selection",
-      "procedure": "Prefer primary sources",
-      "result": "worked"
-    }
-  ]
+  "episodes": []
 }

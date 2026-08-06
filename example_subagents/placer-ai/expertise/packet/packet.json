@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "subagent_name": "placer-ai",
+  "memory_policy": "operational-only",
+  "procedures": [
+    {
+      "id": "a5d848e8974fc8a985992bca2e5a2e0e4f0c474c845eb0695f3a3d402aa58c70",
+      "category": "verification",
+      "procedure": "Prefer primary sources",
+      "episodes": [
+        {
+          "episode_id": "144b0c88-fc31-4cd1-b29c-229490d326cf",
+          "recorded_at": "2025-02-14T00:00:00.000000000+00:00",
+          "result": "worked",
+          "action_taken": "Opened the requested site directly with the browser tool and checked the returned page metadata.",
+          "error_encountered": "none",
+          "lesson": "For a reachability check, use the requested site as the primary source and confirm success from the browser response before reporting status.",
+          "prevention": "Check the browser success state, final URL, and page title after navigation; report only the requested concise status."
+        },
+        {
+          "episode_id": "1c490c71-f344-406b-bfad-ade06405a56a",
+          "recorded_at": "2026-08-06T22:13:52.000000000+00:00",
+          "result": "worked",
+          "action_taken": "Opened the requested page directly with the browser tool, then checked the final URL, page title, and visible page heading after navigation.",
+          "error_encountered": "none",
+          "lesson": "For an accessibility verification, use the requested page as the primary source and confirm both navigation success and identifying page metadata before reporting status.",
+          "prevention": "After navigation settles, verify the final URL, title, and a visible identifying heading; report accessibility only when those checks agree."
+        }
+      ]
+    }
+  ],
+  "sync": {
+    "last_observed_at": "2026-08-06T22:13:52.000000000+00:00",
+    "status": "reconciled",
+    "evidence_ids": [
+      "144b0c88-fc31-4cd1-b29c-229490d326cf",
+      "1c490c71-f344-406b-bfad-ade06405a56a"
+    ]
+  }
+}

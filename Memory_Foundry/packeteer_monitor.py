@@ -20,7 +20,11 @@ AGENTS_ROOT = Path(os.getenv("SUBAGENTS_ROOT", ROOT / "example_subagents"))
 GROUP_PREFIX = "operational-memory-"
 DEFAULT_INTERVAL = int(os.getenv("PACKETEER_POLL_SECONDS", "30"))
 PACKET_KEYS = {"schema_version", "subagent_name", "memory_policy", "procedures", "sync"}
-PROCEDURE_KEYS = {"id", "category", "procedure", "result"}
+PROCEDURE_KEYS = {"id", "category", "procedure", "episodes"}
+EPISODE_KEYS = {
+    "episode_id", "recorded_at", "result", "action_taken", "error_encountered",
+    "lesson", "prevention",
+}
 SYNC_KEYS = {"last_observed_at", "status", "evidence_ids"}
 
 PACKET_QUERY = """
@@ -30,7 +34,9 @@ WHERE e.group_id = $group_id
   AND e.agent_slug = $agent_slug
   AND p.allowed = true
 RETURN e.episode_id AS episode_id, e.category AS category, e.result AS result,
-       e.recorded_at AS recorded_at, p.text AS procedure
+       e.recorded_at AS recorded_at, e.action_taken AS action_taken,
+       e.error_encountered AS error_encountered, e.lesson AS lesson,
+       e.prevention AS prevention, p.text AS procedure
 ORDER BY e.recorded_at, e.episode_id
 """
 
@@ -53,10 +59,10 @@ def valid_machine_id(value):
 
 def validate_packet(path, agent):
     """Reject schema drift, cross-agent writes, and non-operational content."""
-    from watcher import CATEGORIES, RESULTS, valid_procedure
+    from watcher import CATEGORIES, RESULTS, valid_procedure, valid_uuid
 
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or set(data) != PACKET_KEYS or data.get("schema_version") != 1:
+    if not isinstance(data, dict) or set(data) != PACKET_KEYS or data.get("schema_version") != 2:
         raise ValueError("packet must use the closed operational schema")
     if data.get("subagent_name") != agent or data.get("memory_policy") != "operational-only":
         raise ValueError("packet identity or memory policy mismatch")
@@ -74,13 +80,41 @@ def validate_packet(path, agent):
     if not isinstance(data["sync"]["evidence_ids"], list) or any(
             not valid_machine_id(value) for value in data["sync"]["evidence_ids"]):
         raise ValueError("packet evidence_ids must be UUIDs or SHA-256 digests")
+    seen_episode_ids = set()
     for item in data["procedures"]:
         if not isinstance(item, dict) or set(item) != PROCEDURE_KEYS:
             raise ValueError("invalid operational procedure shape")
-        if item["category"] not in CATEGORIES or item["result"] not in RESULTS:
-            raise ValueError("invalid operational procedure category or result")
-        if not valid_machine_id(item["id"]) or not valid_procedure(item["procedure"]):
+        if item["category"] not in CATEGORIES or not valid_machine_id(item["id"]):
+            raise ValueError("invalid operational procedure category or id")
+        if not valid_procedure(item["procedure"]):
             raise ValueError("financial-memory firewall rejected packet content")
+        if not isinstance(item["episodes"], list) or not item["episodes"]:
+            raise ValueError("each packet procedure must have episode evidence")
+        for episode in item["episodes"]:
+            if not isinstance(episode, dict) or set(episode) != EPISODE_KEYS:
+                raise ValueError("invalid packet episode evidence shape")
+            if not valid_uuid(episode["episode_id"]):
+                raise ValueError("packet episode_id must be a UUID")
+            if episode["episode_id"] in seen_episode_ids:
+                raise ValueError("packet episode evidence must be unique")
+            seen_episode_ids.add(episode["episode_id"])
+            try:
+                if datetime.fromisoformat(episode["recorded_at"].replace("Z", "+00:00")).tzinfo is None:
+                    raise ValueError
+            except (ValueError, AttributeError) as error:
+                raise ValueError("packet episode time must be an ISO-8601 timestamp with timezone") from error
+            if episode["result"] not in RESULTS:
+                raise ValueError("invalid packet episode result")
+            for field in ("action_taken", "error_encountered", "lesson", "prevention"):
+                value = episode[field]
+                if not isinstance(value, str) or not value.strip() or len(value) > 500:
+                    raise ValueError(f"packet {field} must be a non-empty string of at most 500 characters")
+                from watcher import FORBIDDEN_MEMORY_TERMS, URL_PATTERN
+                if URL_PATTERN.search(value) or FORBIDDEN_MEMORY_TERMS.search(value):
+                    raise ValueError("financial-memory firewall rejected packet content")
+    evidence_ids = data["sync"]["evidence_ids"]
+    if evidence_ids != sorted(seen_episode_ids):
+        raise ValueError("packet evidence_ids must match episode evidence")
     return data
 
 
@@ -89,26 +123,73 @@ def _timestamp(value):
 
 
 def packet_from_rows(agent, rows):
-    """Build a packet using only rows reached through the target Agent."""
+    """Group reusable procedures while retaining every episode as evidence."""
     procedures = {}
     observed = []
     for row in rows:
-        item = {key: row[key] for key in ("category", "procedure", "result")}
-        identifier = digest(item)
-        procedures[identifier] = {"id": identifier, **item}
+        procedure_identity = {"category": row["category"], "procedure": row["procedure"]}
+        identifier = digest(procedure_identity)
+        procedure = procedures.setdefault(identifier, {
+            "id": identifier,
+            "category": row["category"],
+            "procedure": row["procedure"],
+            "episodes": [],
+        })
+        procedure["episodes"].append({
+            "episode_id": row["episode_id"],
+            "recorded_at": _timestamp(row["recorded_at"]),
+            "result": row["result"],
+            "action_taken": row["action_taken"],
+            "error_encountered": row["error_encountered"],
+            "lesson": row["lesson"],
+            "prevention": row["prevention"],
+        })
         observed.append(_timestamp(row["recorded_at"]))
-    items = sorted(procedures.values(), key=lambda item: (item["category"], item["procedure"], item["result"]))
+    items = sorted(procedures.values(), key=lambda item: (item["category"], item["procedure"]))
+    for item in items:
+        item["episodes"].sort(key=lambda episode: (episode["recorded_at"], episode["episode_id"]))
+    evidence_ids = sorted(
+        episode["episode_id"] for item in items for episode in item["episodes"]
+    )
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "subagent_name": agent,
         "memory_policy": "operational-only",
         "procedures": items,
         "sync": {
-            "last_observed_at": observed[-1] if observed else None,
+            "last_observed_at": max(observed) if observed else None,
             "status": "reconciled" if items else "unchanged",
-            "evidence_ids": [item["id"] for item in items],
+            "evidence_ids": evidence_ids,
         },
     }
+
+
+def clear_irfs(agent, root=AGENTS_ROOT):
+    """Reset the agent's write-only inbox after its packet is committed."""
+    irfs = Path(root) / agent / "expertise" / "irfs" / "IRFS.json"
+    try:
+        data = json.loads(irfs.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if not isinstance(data, dict) or not data.get("episodes"):
+        return False
+    empty = {
+        "schema_version": data["schema_version"],
+        "subagent_name": agent,
+        "episodes": [],
+    }
+    temporary = irfs.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(empty, indent=2) + "\n", encoding="utf-8")
+    try:
+        from watcher import validate_episode
+        if empty["schema_version"] != 2 or empty["subagent_name"] != agent:
+            raise ValueError("invalid empty IRFS identity")
+        for episode in empty["episodes"]:
+            validate_episode(episode)
+        temporary.replace(irfs)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return True
 
 
 def reconcile_agent(driver, agent, root=AGENTS_ROOT):
@@ -125,6 +206,8 @@ def reconcile_agent(driver, agent, root=AGENTS_ROOT):
         temporary.replace(packet)
     finally:
         temporary.unlink(missing_ok=True)
+    # The packet is now durable; IRFS is only a write-only inbox for the next cycle.
+    clear_irfs(agent, root)
     return data
 
 

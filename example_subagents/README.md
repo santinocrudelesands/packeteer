@@ -7,10 +7,10 @@ A valid research subagent directory must contain:
 - `.pi/agents/research-system.md`
 - `.pi/extensions/gondolin/`
 - `.pi/skills/irfs/`
-- `expertise/irfs/IRFS.json`
-- `expertise/packet/packet.json`
+- `expertise/irfs/IRFS.json` (write-only inbox for the subagent; cleared after reconciliation)
+- `expertise/packet/packet.json` (read-only operational memory for the subagent)
 
-The `subagent_name` in both JSON files must match the directory name. Financial research is ephemeral; only subject-independent operational process lessons may be written to the IRFS or operational-only packet.
+The `subagent_name` in both JSON files must match the directory name. Financial research is ephemeral; only subject-independent operational process lessons may be written to the IRFS or operational-only packet. The Gondolin workspace mounts IRFS as write-only and packet as read-only; the host watcher and reconciler own all reads and packet rewrites.
 
 Launch one from the repository root:
 

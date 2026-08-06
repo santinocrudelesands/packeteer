@@ -1,13 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "subagent_name": "equity-fundamentals",
-  "episodes": [
-    {
-      "episode_id": "e9c45483-258e-4984-b9a2-9b17720bdef3",
-      "recorded_at": "2026-08-06T16:03:01.870075Z",
-      "category": "error-recovery",
-      "procedure": "Stop when required evidence is unavailable",
-      "result": "failed"
-    }
-  ]
+  "episodes": []
 }

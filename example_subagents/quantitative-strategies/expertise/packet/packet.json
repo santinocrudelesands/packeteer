@@ -1,20 +1,11 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "subagent_name": "quantitative-strategies",
   "memory_policy": "operational-only",
-  "procedures": [
-    {
-      "id": "7ac4588ba6c6a95cd9913565e6ac485666498a994b3b728620b51e7dcee8bc75",
-      "category": "source-selection",
-      "procedure": "Prefer primary sources",
-      "result": "worked"
-    }
-  ],
+  "procedures": [],
   "sync": {
-    "last_observed_at": "2026-08-06T16:05:07.000000000+00:00",
-    "status": "reconciled",
-    "evidence_ids": [
-      "7ac4588ba6c6a95cd9913565e6ac485666498a994b3b728620b51e7dcee8bc75"
-    ]
+    "last_observed_at": null,
+    "status": "unchanged",
+    "evidence_ids": []
   }
 }

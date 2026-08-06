@@ -1,13 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "subagent_name": "digital-assets",
-  "episodes": [
-    {
-      "episode_id": "5f1c1f0a-6c13-4b2a-9e77-3a2f7e4d8b91",
-      "recorded_at": "2026-08-06T16:04:52Z",
-      "category": "source-selection",
-      "procedure": "Prefer primary sources",
-      "result": "worked"
-    }
-  ]
+  "episodes": []
 }

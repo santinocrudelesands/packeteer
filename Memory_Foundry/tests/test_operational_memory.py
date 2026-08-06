@@ -19,6 +19,10 @@ EPISODE = {
     "category": "verification",
     "procedure": "Prefer primary sources",
     "result": "worked",
+    "action_taken": "Opened the authoritative document and checked its publication date",
+    "error_encountered": "none",
+    "lesson": "Check document provenance before extracting information",
+    "prevention": "Record the source date during collection",
 }
 FORBIDDEN = {"ticker", "company", "price", "valuation", "thesis", "recommendation", "forecast",
              "source_text", "financial_metric"}
@@ -29,9 +33,9 @@ def make_agent(root, name, episodes=None):
     packet = root / name / "expertise" / "packet" / "packet.json"
     irfs.parent.mkdir(parents=True)
     packet.parent.mkdir(parents=True)
-    irfs.write_text(json.dumps({"schema_version": 1, "subagent_name": name, "episodes": episodes or []}))
+    irfs.write_text(json.dumps({"schema_version": 2, "subagent_name": name, "episodes": episodes or []}))
     packet.write_text(json.dumps({
-        "schema_version": 1, "subagent_name": name, "memory_policy": "operational-only", "procedures": [],
+        "schema_version": 2, "subagent_name": name, "memory_policy": "operational-only", "procedures": [],
         "sync": {"last_observed_at": None, "status": "never-reconciled", "evidence_ids": []},
     }))
     return irfs, packet
@@ -75,7 +79,7 @@ class MemorySession:
                 "slug": slug, "display_name": params["display_name"], "group_id": params["group_id"],
             }
             self.graph.episodes[episode_id] = {
-                key: params[key] for key in ("episode_id", "agent_slug", "group_id", "category", "result", "recorded_at")
+                key: params[key] for key in ("episode_id", "agent_slug", "group_id", "category", "result", "action_taken", "error_encountered", "lesson", "prevention", "recorded_at")
             }
             key = params["procedure_key"]
             self.graph.procedures[key] = {
@@ -116,6 +120,13 @@ class ValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     watcher.write_episode(graph, "agent-a", episode)
                 self.assertEqual(graph.queries, [])
+
+    def test_free_text_is_specific_but_still_firewalled(self):
+        graph = MemoryGraph()
+        invalid = {**EPISODE, "lesson": "The company price was copied from a URL"}
+        with self.assertRaises(ValueError):
+            watcher.write_episode(graph, "agent-a", invalid)
+        self.assertEqual(graph.queries, [])
 
     def test_closed_irfs_schema_and_identity(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -159,7 +170,7 @@ class GraphTests(unittest.TestCase):
     def test_shared_procedure_does_not_break_packet_isolation(self):
         graph = MemoryGraph()
         watcher.write_episode(graph, "agent-a", EPISODE)
-        other = {**EPISODE, "episode_id": "123e4567-e89b-12d3-a456-426614174001", "result": "failed"}
+        other = {**EPISODE, "episode_id": "123e4567-e89b-12d3-a456-426614174001", "result": "failed", "error_encountered": "The validation step failed"}
         watcher.write_episode(graph, "agent-b", other)
         self.assertEqual(len(graph.procedures), 1)
         with tempfile.TemporaryDirectory() as directory:
@@ -168,12 +179,32 @@ class GraphTests(unittest.TestCase):
             _, packet_b = make_agent(root, "agent-b")
             monitor.reconcile_once(graph, root)
             data_a, data_b = json.loads(packet_a.read_text()), json.loads(packet_b.read_text())
-        self.assertEqual([item["result"] for item in data_a["procedures"]], ["worked"])
-        self.assertEqual([item["result"] for item in data_b["procedures"]], ["failed"])
+        self.assertEqual([episode["result"] for episode in data_a["procedures"][0]["episodes"]], ["worked"])
+        self.assertEqual([episode["result"] for episode in data_b["procedures"][0]["episodes"]], ["failed"])
         query, params = next((query, params) for query, params in graph.queries if query == monitor.PACKET_QUERY)
         self.assertIn("MATCH (a:Agent", query)
         self.assertIn("e.group_id = $group_id", query)
         self.assertEqual(params["group_id"], "operational-memory-agent-a")
+
+    def test_packet_groups_same_procedure_and_retains_each_episode(self):
+        graph = MemoryGraph()
+        watcher.write_episode(graph, "agent-a", EPISODE)
+        second = {**EPISODE,
+                  "episode_id": "123e4567-e89b-12d3-a456-426614174001",
+                  "result": "failed",
+                  "error_encountered": "The validation step failed",
+                  "lesson": "Check the output before continuing",
+                  "prevention": "Run the validation check before saving"}
+        watcher.write_episode(graph, "agent-a", second)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _, packet = make_agent(root, "agent-a")
+            monitor.reconcile_once(graph, root)
+            data = json.loads(packet.read_text())
+            self.assertEqual(len(data["procedures"]), 1)
+            self.assertEqual(len(data["procedures"][0]["episodes"]), 2)
+            self.assertEqual(data["sync"]["evidence_ids"], [EPISODE["episode_id"], second["episode_id"]])
+            self.assertEqual(monitor.validate_packet(packet, "agent-a")["schema_version"], 2)
 
     def test_packet_generation_has_no_graphiti_or_model_dependency(self):
         graph = MemoryGraph()
