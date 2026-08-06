@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Watch every research agent IRFS and ingest operational episodes only."""
 
-import asyncio
 import hashlib
 import json
 import os
@@ -131,6 +130,86 @@ def canonical_digest(value):
 
 def group_id(agent):
     return GROUP_PREFIX + agent
+
+
+def procedure_key(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+SCHEMA_QUERIES = (
+    "CREATE CONSTRAINT agent_slug IF NOT EXISTS FOR (a:Agent) REQUIRE a.slug IS UNIQUE",
+    "CREATE CONSTRAINT operational_episode_id IF NOT EXISTS FOR (e:OperationalEpisode) REQUIRE e.episode_id IS UNIQUE",
+    "CREATE CONSTRAINT procedure_key IF NOT EXISTS FOR (p:Procedure) REQUIRE p.procedure_key IS UNIQUE",
+    "CREATE INDEX operational_episode_group_recorded IF NOT EXISTS FOR (e:OperationalEpisode) ON (e.group_id, e.recorded_at)",
+    "CREATE INDEX operational_episode_agent_recorded IF NOT EXISTS FOR (e:OperationalEpisode) ON (e.agent_slug, e.recorded_at)",
+)
+
+WRITE_EPISODE_QUERY = """
+MERGE (a:Agent {slug: $agent_slug})
+SET a.display_name = $display_name,
+    a.group_id = $group_id
+MERGE (e:OperationalEpisode {episode_id: $episode_id})
+ON CREATE SET e.agent_slug = $agent_slug,
+              e.group_id = $group_id,
+              e.category = $category,
+              e.result = $result,
+              e.recorded_at = datetime($recorded_at)
+WITH a, e
+WHERE e.agent_slug = $agent_slug AND e.group_id = $group_id
+SET e.category = $category,
+    e.result = $result,
+    e.recorded_at = datetime($recorded_at)
+MERGE (p:Procedure {procedure_key: $procedure_key})
+SET p.text = $procedure_text,
+    p.category = 'catalog',
+    p.allowed = true
+MERGE (a)-[:RECORDED]->(e)
+MERGE (e)-[:OBSERVED_PROCEDURE]->(p)
+RETURN e.episode_id AS episode_id
+"""
+
+
+def ensure_schema(driver):
+    database = os.getenv("NEO4J_DATABASE", "neo4j")
+    with driver.session(database=database) as session:
+        for query in SCHEMA_QUERIES:
+            session.run(query).consume()
+
+
+def write_episode(driver, agent, episode):
+    """MERGE one validated episode into its owning agent's deterministic graph."""
+    validate_episode(episode)
+    parameters = {
+        "agent_slug": agent,
+        "display_name": agent,
+        "group_id": group_id(agent),
+        "episode_id": episode["episode_id"],
+        "category": episode["category"],
+        "result": episode["result"],
+        "recorded_at": episode["recorded_at"],
+        "procedure_key": procedure_key(episode["procedure"]),
+        "procedure_text": episode["procedure"],
+    }
+    database = os.getenv("NEO4J_DATABASE", "neo4j")
+    with driver.session(database=database) as session:
+        record = session.run(WRITE_EPISODE_QUERY, **parameters).single()
+    if record is None:
+        raise ValueError("episode_id is already owned by another agent")
+
+
+def send_to_neo4j(agent, episode):
+    """Write one already-firewalled operational episode without inference."""
+    from neo4j import GraphDatabase
+
+    driver = GraphDatabase.driver(
+        os.environ["NEO4J_URI"],
+        auth=(os.environ["NEO4J_USER"], os.environ["NEO4J_PASSWORD"]),
+    )
+    try:
+        ensure_schema(driver)
+        write_episode(driver, agent, episode)
+    finally:
+        driver.close()
 
 
 def utc_now():
@@ -281,48 +360,8 @@ class IngestionQueue:
             return cursor.rowcount
 
 
-async def send_to_graphiti(agent, episode):
-    """Send one already-firewalled operational episode in its agent namespace."""
-    from graphiti_core import Graphiti
-    from graphiti_core.cross_encoder.openai_reranker_client import OpenAIRerankerClient
-    from graphiti_core.driver.neo4j_driver import Neo4jDriver
-    from graphiti_core.embedder.openai import OpenAIEmbedder, OpenAIEmbedderConfig
-    from graphiti_core.llm_client.config import LLMConfig
-    from graphiti_core.llm_client.openai_client import OpenAIClient
-    from graphiti_core.nodes import EpisodeType
-
-    llm_config = LLMConfig(
-        api_key=os.environ["OPENAI_API_KEY"], base_url=os.getenv("OPENAI_BASE_URL"),
-        model=os.getenv("OPENAI_MODEL"), small_model=os.getenv("OPENAI_SMALL_MODEL"),
-    )
-    embedding_config = OpenAIEmbedderConfig(
-        api_key=os.environ["EMBEDDING_API_KEY"], base_url=os.getenv("EMBEDDING_BASE_URL"),
-        embedding_model=os.getenv("EMBEDDING_MODEL", "text-embedding-3-small"),
-        embedding_dim=int(os.getenv("EMBEDDING_DIM", "1536")),
-    )
-    graphiti = Graphiti(
-        graph_driver=Neo4jDriver(os.environ["NEO4J_URI"], os.environ["NEO4J_USER"], os.environ["NEO4J_PASSWORD"], database=os.getenv("NEO4J_DATABASE", "neo4j")),
-        llm_client=OpenAIClient(config=llm_config), embedder=OpenAIEmbedder(config=embedding_config),
-        cross_encoder=OpenAIRerankerClient(config=llm_config),
-    )
-    try:
-        await graphiti.build_indices_and_constraints()
-        body = {key: episode[key] for key in ("category", "procedure", "result")}
-        # Graphiti 0.12 treats a supplied uuid as an existing episode lookup,
-        # rather than an id for a new episode. The SQLite queue's stable job key
-        # provides ingestion deduplication before this create operation.
-        await graphiti.add_episode(
-            name=f"Operational lesson {agent} {episode['episode_id']}", episode_body=json.dumps(body),
-            source=EpisodeType.json, source_description=f"Operational process memory for {agent}",
-            reference_time=datetime.now(timezone.utc), group_id=group_id(agent),
-            custom_extraction_instructions="Extract only reusable operational process, tooling, verification, and error-recovery lessons.",
-        )
-    finally:
-        await graphiti.close()
-
-
 class Watcher:
-    def __init__(self, root=AGENTS_ROOT, state_file=STATE_FILE, sender=send_to_graphiti, worker_limit=WORKER_LIMIT):
+    def __init__(self, root=AGENTS_ROOT, state_file=STATE_FILE, sender=send_to_neo4j, worker_limit=WORKER_LIMIT):
         self.root, self.store, self.sender = Path(root), IngestionQueue(state_file), sender
         self.worker_limit = max(1, worker_limit)
 
@@ -335,12 +374,12 @@ class Watcher:
     def deliver(self, job):
         try:
             validate_episode(job["episode"])
-            asyncio.run(self.sender(job["agent"], job["episode"]))
+            self.sender(job["agent"], job["episode"])
         except Exception as error:
             self.store.fail(job["job_id"], error)
             raise
         self.store.complete(job["job_id"])
-        print(f"Forwarded operational episode {job['agent']}/{job['episode_id']}", flush=True)
+        print(f"Recorded operational episode {job['agent']}/{job['episode_id']}", flush=True)
 
     @staticmethod
     def _log_failure(future):

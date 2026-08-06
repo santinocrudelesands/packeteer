@@ -1,5 +1,13 @@
 {
   "schema_version": 1,
   "subagent_name": "foreign-exchange",
-  "episodes": []
+  "episodes": [
+    {
+      "episode_id": "609605f0-8e6f-4ad2-bb5a-b00a52495298",
+      "recorded_at": "2026-08-06T14:42:23.728838Z",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    }
+  ]
 }

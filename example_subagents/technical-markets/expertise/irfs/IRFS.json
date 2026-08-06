@@ -1,5 +1,13 @@
 {
   "schema_version": 1,
   "subagent_name": "technical-markets",
-  "episodes": []
+  "episodes": [
+    {
+      "episode_id": "0aa2c12d-6153-4e8b-9271-50069e527680",
+      "recorded_at": "2026-08-06T14:42:33.782346Z",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    }
+  ]
 }

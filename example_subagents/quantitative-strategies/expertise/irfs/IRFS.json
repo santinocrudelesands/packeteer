@@ -1,5 +1,13 @@
 {
   "schema_version": 1,
   "subagent_name": "quantitative-strategies",
-  "episodes": []
+  "episodes": [
+    {
+      "episode_id": "37db561e-9060-4185-9d7f-0036c45d55a0",
+      "recorded_at": "2026-08-06T14:42:26.276323Z",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    }
+  ]
 }

@@ -1,5 +1,13 @@
 {
   "schema_version": 1,
   "subagent_name": "commodities-energy",
-  "episodes": []
+  "episodes": [
+    {
+      "episode_id": "35b2f272-33cd-4ebc-8122-f5b219eec585",
+      "recorded_at": "2026-08-06T14:42:31.361121Z",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    }
+  ]
 }

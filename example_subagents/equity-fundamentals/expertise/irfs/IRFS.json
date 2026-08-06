@@ -1,5 +1,20 @@
 {
   "schema_version": 1,
   "subagent_name": "equity-fundamentals",
-  "episodes": []
+  "episodes": [
+    {
+      "episode_id": "02b3d796-4a8e-4545-8061-5996a6a9b97f",
+      "recorded_at": "2026-08-06T14:41:15.869467Z",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    },
+    {
+      "episode_id": "e1152b69-f19e-4a55-a133-c05027e987e1",
+      "recorded_at": "2026-08-06T14:42:25.433791Z",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    }
+  ]
 }

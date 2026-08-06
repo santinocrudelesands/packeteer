@@ -2,10 +2,19 @@
   "schema_version": 1,
   "subagent_name": "foreign-exchange",
   "memory_policy": "operational-only",
-  "procedures": [],
+  "procedures": [
+    {
+      "id": "17d80c8e31f9b0c3e98920bf8254cf66be43882fb2a267d5828b3be03f8ac825",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    }
+  ],
   "sync": {
-    "last_observed_at": null,
-    "status": "never-reconciled",
-    "evidence_ids": []
+    "last_observed_at": "2026-08-06T14:46:20.859731+00:00",
+    "status": "reconciled",
+    "evidence_ids": [
+      "17d80c8e31f9b0c3e98920bf8254cf66be43882fb2a267d5828b3be03f8ac825"
+    ]
   }
 }

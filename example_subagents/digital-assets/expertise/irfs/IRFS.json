@@ -1,5 +1,13 @@
 {
   "schema_version": 1,
   "subagent_name": "digital-assets",
-  "episodes": []
+  "episodes": [
+    {
+      "episode_id": "730baba6-41f9-419c-87d1-b480073595d1",
+      "recorded_at": "2026-08-06T14:42:27.180320Z",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    }
+  ]
 }

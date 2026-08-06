@@ -1,5 +1,13 @@
 {
   "schema_version": 1,
   "subagent_name": "esg-sustainable-investing",
-  "episodes": []
+  "episodes": [
+    {
+      "episode_id": "ba5510b3-355c-447b-a127-794834f76471",
+      "recorded_at": "2026-08-06T14:42:26.623406Z",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    }
+  ]
 }

@@ -1,5 +1,13 @@
 {
   "schema_version": 1,
   "subagent_name": "portfolio-risk",
-  "episodes": []
+  "episodes": [
+    {
+      "episode_id": "5c9c8adc-cf6e-4bb6-9ecd-5c56458b77bc",
+      "recorded_at": "2026-08-06T14:42:28.846615Z",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    }
+  ]
 }

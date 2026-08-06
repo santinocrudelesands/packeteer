@@ -1,5 +1,13 @@
 {
   "schema_version": 1,
   "subagent_name": "credit-fixed-income",
-  "episodes": []
+  "episodes": [
+    {
+      "episode_id": "867598d2-3627-4450-9e15-361f50002d08",
+      "recorded_at": "2026-08-06T14:42:28.640692Z",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    }
+  ]
 }

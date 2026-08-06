@@ -16,7 +16,6 @@ set -a
 set +a
 export SUBAGENTS_ROOT="${SUBAGENTS_ROOT:-$ROOT/example_subagents}"
 export INGESTION_QUEUE_FILE="${INGESTION_QUEUE_FILE:-$MEMORY_FOUNDRY/.ingestion-queue.sqlite3}"
-export PACKETEER_CURSOR_FILE="${PACKETEER_CURSOR_FILE:-$MEMORY_FOUNDRY/.packeteer-cursor.json}"
 
 watcher_pid=""
 monitor_pid=""

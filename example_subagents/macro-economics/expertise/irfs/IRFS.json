@@ -1,5 +1,13 @@
 {
   "schema_version": 1,
   "subagent_name": "macro-economics",
-  "episodes": []
+  "episodes": [
+    {
+      "episode_id": "ec341c75-2c7c-4ef6-8c9e-b720a018a4e9",
+      "recorded_at": "2026-08-06T14:42:26.400510Z",
+      "category": "verification",
+      "procedure": "Validate output format before saving",
+      "result": "worked"
+    }
+  ]
 }
