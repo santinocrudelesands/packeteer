@@ -321,7 +321,12 @@ function sanitizeEnv(env: NodeJS.ProcessEnv | undefined): Record<string, string>
 	return result;
 }
 
-function createGondolinBashOps(vm: VM, localCwd: string, shellPath: string): BashOperations {
+function createGondolinBashOps(
+	vm: VM,
+	localCwd: string,
+	shellPath: string,
+	inheritedEnv: NodeJS.ProcessEnv = {},
+): BashOperations {
 	return {
 		exec: async (command, cwd, { onData, signal, timeout, env }) => {
 			if (signal?.aborted) throw new Error("aborted");
@@ -342,7 +347,7 @@ function createGondolinBashOps(vm: VM, localCwd: string, shellPath: string): Bas
 			try {
 				const proc = vm.exec([shellPath, "-lc", command], {
 					cwd: guestCwd,
-					env: sanitizeEnv(env),
+					env: sanitizeEnv({ ...inheritedEnv, ...env }),
 					signal: controller.signal,
 					stdout: "pipe",
 					stderr: "pipe",
@@ -364,6 +369,14 @@ function createGondolinBashOps(vm: VM, localCwd: string, shellPath: string): Bas
 
 export default function (pi: ExtensionAPI) {
 	const localCwd = process.cwd();
+	const hostNeo4jUri = process.env.NEO4J_URI;
+	const usesLocalNeo4j = Boolean(hostNeo4jUri?.match(/:\/\/localhost(?=[:/]|$)/));
+	const neo4jEnv: NodeJS.ProcessEnv = {
+		NEO4J_URI: usesLocalNeo4j ? hostNeo4jUri?.replace(/:\/\/localhost(?=[:/]|$)/, "://neo4j.host") : hostNeo4jUri,
+		NEO4J_USER: process.env.NEO4J_USER,
+		NEO4J_PASSWORD: process.env.NEO4J_PASSWORD,
+		NEO4J_DATABASE: process.env.NEO4J_DATABASE,
+	};
 	const localRead = createReadTool(localCwd);
 	const localWrite = createWriteTool(localCwd);
 	const localEdit = createEditTool(localCwd);
@@ -380,6 +393,7 @@ export default function (pi: ExtensionAPI) {
 		ctx?.ui.setStatus("gondolin", ctx.ui.theme.fg("accent", `Gondolin: starting ${GUEST_WORKSPACE}`));
 		const created = await VM.create({
 			sessionLabel: `pi ${path.basename(localCwd)}`,
+			tcp: usesLocalNeo4j ? { hosts: { "neo4j.host:7687": "127.0.0.1:7687" } } : undefined,
 			vfs: {
 				mounts: {
 					[GUEST_WORKSPACE]: new RealFSProvider(localCwd),
@@ -478,7 +492,7 @@ export default function (pi: ExtensionAPI) {
 		async execute(id, params, signal, onUpdate, ctx) {
 			const activeVm = await ensureVm(ctx);
 			const tool = createBashTool(GUEST_WORKSPACE, {
-				operations: createGondolinBashOps(activeVm, localCwd, shellPath),
+				operations: createGondolinBashOps(activeVm, localCwd, shellPath, neo4jEnv),
 			});
 			return tool.execute(id, params, signal, onUpdate);
 		},
@@ -516,7 +530,7 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("user_bash", async (_event, ctx) => {
 		const activeVm = await ensureVm(ctx);
-		return { operations: createGondolinBashOps(activeVm, localCwd, shellPath) };
+		return { operations: createGondolinBashOps(activeVm, localCwd, shellPath, neo4jEnv) };
 	});
 
 	pi.on("before_agent_start", async (event, ctx) => {

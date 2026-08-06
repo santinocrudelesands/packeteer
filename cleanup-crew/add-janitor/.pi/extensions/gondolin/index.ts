@@ -370,8 +370,10 @@ function createGondolinBashOps(
 
 export default function (pi: ExtensionAPI) {
 	const localCwd = process.cwd();
+	const hostNeo4jUri = process.env.NEO4J_URI;
+	const usesLocalNeo4j = Boolean(hostNeo4jUri?.match(/:\/\/localhost(?=[:/]|$)/));
 	const neo4jEnv: NodeJS.ProcessEnv = {
-		NEO4J_URI: process.env.NEO4J_URI,
+		NEO4J_URI: usesLocalNeo4j ? hostNeo4jUri?.replace(/:\/\/localhost(?=[:/]|$)/, "://neo4j.host") : hostNeo4jUri,
 		NEO4J_USER: process.env.NEO4J_USER,
 		NEO4J_PASSWORD: process.env.NEO4J_PASSWORD,
 		NEO4J_DATABASE: process.env.NEO4J_DATABASE,
@@ -393,6 +395,7 @@ export default function (pi: ExtensionAPI) {
 		ctx?.ui.setStatus("gondolin", ctx.ui.theme.fg("accent", `Gondolin: starting ${GUEST_WORKSPACE}`));
 		const created = await VM.create({
 			sessionLabel: `pi ${path.basename(localCwd)}`,
+			tcp: usesLocalNeo4j ? { hosts: { "neo4j.host:7687": "127.0.0.1:7687" } } : undefined,
 			vfs: {
 				mounts: {
 					[GUEST_WORKSPACE]: new RealFSProvider(localCwd),

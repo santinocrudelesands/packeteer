@@ -17,16 +17,17 @@ A `Procedure` is eligible only when it is operational guidance. Never merge fina
 
 ## Preset scripts
 
-The executable helpers live outside `.pi` in `../../scripts/`:
+The executable helpers live outside `.pi` in `../../scripts/`. On a fresh VM, install the driver first:
 
 ```bash
+sh ../../scripts/setup_runtime.sh
 python3 ../../scripts/scan_procedures.py > candidates.json
 python3 ../../scripts/merge_procedures.py merge-plan.json       # dry run
 python3 ../../scripts/merge_procedures.py merge-plan.json --apply
 python3 ../../scripts/validate_graph.py
 ```
 
-Use the scripts for repeatable reads, transactions, and validation. The agent remains responsible for semantic equivalence and for producing the reviewed merge plan. Neo4j credentials must be available through environment variables, and the Python `neo4j` driver is required.
+Use the scripts for repeatable reads, transactions, and validation. The agent remains responsible for semantic equivalence and for producing the reviewed merge plan. The Gondolin extension forwards only the four `NEO4J_*` variables into the VM; credentials must be exported on the host before launch. Neo4j credentials must be available through environment variables, and the Python `neo4j` driver is required.
 
 ## Procedure
 

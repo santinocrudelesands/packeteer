@@ -13,9 +13,10 @@ description: Connects existing operational Procedure memories to agents that wou
 
 ## Preset scripts
 
-The repeatable helpers live outside `.pi` in `../../scripts/`:
+The repeatable helpers live outside `.pi` in `../../scripts/`. On a fresh VM, install the driver first:
 
 ```bash
+sh ../../scripts/setup_runtime.sh
 python3 ../../scripts/scan_add_candidates.py /reference/agent-capabilities.json > candidates.json
 python3 ../../scripts/add_episodes.py reviewed-plan.json       # dry run
 python3 ../../scripts/add_episodes.py reviewed-plan.json --apply
@@ -24,7 +25,7 @@ python3 ../../scripts/rollback_additions.py EPISODE_ID        # dry run
 python3 ../../scripts/rollback_additions.py EPISODE_ID --apply
 ```
 
-The scan is only a shortlist: lexical signals never replace the agent's semantic review. Plans use this shape:
+The scan is only a shortlist: lexical signals never replace the agent's semantic review. The Gondolin extension forwards only the four `NEO4J_*` variables into the VM; credentials must be exported on the host before launch. Plans use this shape:
 
 ```json
 {"connections":[{"agent":"target-agent","procedure_key":"existing-key","source_episode_ids":["source-uuid"]}]}
