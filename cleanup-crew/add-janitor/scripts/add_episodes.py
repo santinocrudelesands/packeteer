@@ -17,10 +17,10 @@ def load_plan(path):
     if set(plan) != {"connections"} or not isinstance(plan["connections"], list):
         raise ValueError("plan must contain exactly a connections array")
     for connection in plan["connections"]:
-        if set(connection) != {"agent", "procedure_key", "source_episode_ids"}:
-            raise ValueError("each connection must contain agent, procedure_key, and source_episode_ids")
-        if not all(isinstance(connection[key], str) and connection[key] for key in ("agent", "procedure_key")):
-            raise ValueError("agent and procedure_key must be non-empty strings")
+        if set(connection) != {"agent", "procedure_key", "source_episode_ids", "reason"}:
+            raise ValueError("each connection must contain agent, procedure_key, source_episode_ids, and reason")
+        if not all(isinstance(connection[key], str) and connection[key] for key in ("agent", "procedure_key", "reason")):
+            raise ValueError("agent, procedure_key, and reason must be non-empty strings")
         if not isinstance(connection["source_episode_ids"], list) or not all(isinstance(item, str) for item in connection["source_episode_ids"]):
             raise ValueError("source_episode_ids must be an array of strings")
     return plan
@@ -63,6 +63,7 @@ def main():
                         "procedure_key": connection["procedure_key"],
                         "episode_id": synthetic_id,
                         "source_episode_ids": connection["source_episode_ids"],
+                        "reason": connection["reason"],
                     })
                 if not args.apply:
                     json.dump({"mode": "dry-run", "additions": additions}, sys.stdout, indent=2)
@@ -85,8 +86,10 @@ def main():
                                           e.recorded_at = datetime(),
                                           e.origin = 'add-janitor',
                                           e.source_procedure_key = p.procedure_key,
-                                          e.source_episode_ids = $source_episode_ids
-                            ON MATCH SET e.source_episode_ids = $source_episode_ids
+                                          e.source_episode_ids = $source_episode_ids,
+                                          e.connection_reason = $reason
+                            ON MATCH SET e.source_episode_ids = $source_episode_ids,
+                                          e.connection_reason = $reason
                             WITH a, e, p
                             WHERE e.agent_slug = a.slug AND e.group_id = $group_id
                               AND e.origin = 'add-janitor'
@@ -94,7 +97,7 @@ def main():
                             MERGE (e)-[:OBSERVED_PROCEDURE]->(p)
                             """, agent=item["agent"], group_id=f"operational-memory-{item['agent']}",
                             procedure_key=item["procedure_key"], episode_id=item["episode_id"],
-                            source_episode_ids=item["source_episode_ids"],
+                            source_episode_ids=item["source_episode_ids"], reason=item["reason"],
                         ).consume()
                     tx.commit()
                 except Exception:

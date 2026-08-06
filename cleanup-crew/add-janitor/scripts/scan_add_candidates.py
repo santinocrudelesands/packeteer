@@ -10,6 +10,12 @@ from pathlib import Path
 from neo4j_common import database, driver
 
 
+GENERIC_CAPABILITIES = {
+    "read", "write", "edit", "bash", "grep", "find", "ls",
+    "irfs", "python", "shell", "json", "csv",
+}
+
+
 def words(value):
     return {word for word in re.findall(r"[a-z0-9]+", value.lower()) if len(word) > 2}
 
@@ -51,13 +57,18 @@ def main():
         for agent in agents:
             name = agent.get("name")
             capabilities = set(agent.get("tools", [])) | set(agent.get("skills", []))
-            capability_words = words(" ".join(capabilities))
+            meaningful_capabilities = capabilities - GENERIC_CAPABILITIES
+            capability_words = words(" ".join(meaningful_capabilities))
             overlap = sorted(procedure_words & capability_words)
-            if (name, procedure["procedure_key"]) not in existing:
+            # This is deliberately conservative. Generic tool overlap is not
+            # evidence that a procedure is relevant, and the janitor should
+            # not flood semantic review with every agent/procedure pair.
+            if overlap and (name, procedure["procedure_key"]) not in existing:
                 candidates.append({
                     "agent": name,
                     "procedure_key": procedure["procedure_key"],
                     "source_episode_ids": [item for item in procedure["source_episode_ids"] if item],
+                    "shared_capabilities": sorted(meaningful_capabilities),
                     "lexical_signals": overlap,
                     "review_required": True,
                 })

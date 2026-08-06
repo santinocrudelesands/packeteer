@@ -28,6 +28,11 @@ CHECKS = {
         WHERE e.origin = 'add-janitor' AND e.source_episode_ids IS NULL
         RETURN count(e) AS count
     """,
+    "missing_connection_reason": """
+        MATCH (e:OperationalEpisode)
+        WHERE e.origin = 'add-janitor' AND (e.connection_reason IS NULL OR trim(e.connection_reason) = '')
+        RETURN count(e) AS count
+    """,
     "non_unknown_result": """
         MATCH (e:OperationalEpisode)
         WHERE e.origin = 'add-janitor' AND e.result <> 'unknown'
