@@ -32,7 +32,7 @@ const API_HOST = "api.deadsimple.email";
 
 async function fetchInVm(localCwd: string, url: string, apiKey: string): Promise<{ status: number; body: unknown }> {
   const vm = await VM.create({
-    sessionLabel: "placer-ai-2fa",
+    sessionLabel: "pointer-2fa",
     vfs: { mounts: { "/workspace": new RealFSProvider(localCwd) } },
     httpHooks: {
       isRequestAllowed: (request) => new URL(request.url).hostname === API_HOST,

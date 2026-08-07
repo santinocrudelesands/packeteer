@@ -1,0 +1,79 @@
+{
+  "schema_version": 2,
+  "subagent_name": "pointer",
+  "memory_policy": "operational-only",
+  "procedures": [
+    {
+      "id": "ff70fd32f63629d3ac6a87cf490d29e9ca9dbab66ff0305dc189aec4daf00de1",
+      "name": "Public-surface fallback for rate-limited trend exploration",
+      "definition": "Continue a public-web trend investigation using first-party summary and live-trending surfaces when the detailed exploration endpoint is unavailable.",
+      "applies_when": [
+        "A detailed trend endpoint returns rate limiting or access denial",
+        "The task can be supported by public first-party trend summaries"
+      ],
+      "avoid_when": [
+        "The fallback surface does not expose the requested metric",
+        "Using inferred or fabricated values would be necessary"
+      ],
+      "steps": [
+        "Record the exact access failure",
+        "Switch to an official public summary or live-trending page",
+        "Transcribe only values visibly exposed there",
+        "Label scope, snapshot time, and missing metrics in the deliverable",
+        "Add a caveat that the result is not a full detailed export"
+      ],
+      "episodes": [
+        {
+          "episode_id": "0e4d8bc5-89db-4a4a-a4f9-0f8c3bafc4c7",
+          "recorded_at": "2026-08-07T00:00:00.000000000+00:00",
+          "category": "error-recovery",
+          "result": "mixed",
+          "action_taken": "Attempted the detailed trend exploration page and direct endpoint, then recovered by using the official Year in Search and Trending Now public pages and documented the narrower scope.",
+          "error_encountered": "The detailed trend page returned HTTP 429 and direct requests returned HTTP 403.",
+          "lesson": "When a detailed public endpoint is rate-limited, an official summary/live surface can support a defensible partial result, but only if every observed value and coverage limitation is explicitly labeled.",
+          "prevention": "Test endpoint availability early; prepare a first-party fallback; never substitute estimates for unavailable trend indices; include snapshot time and coverage caveats in both data and narrative outputs."
+        }
+      ]
+    },
+    {
+      "id": "1466328f1549e45eb22b7ebe7d195366fa4c24dce3fd640cc1fe77c357930427",
+      "name": "Separate blocked endpoints from rendered-source evidence",
+      "definition": "Preserve research integrity when a preferred data endpoint is rate-limited or unavailable.",
+      "applies_when": [
+        "A public data endpoint returns a rate limit or access error",
+        "A rendered public page still exposes inspectable values"
+      ],
+      "avoid_when": [
+        "The accessible page does not expose the requested metric",
+        "Filling missing values would require guessing or interpolation"
+      ],
+      "steps": [
+        "Record the exact access failure",
+        "Use only values visibly exposed by an accessible public page",
+        "Label unavailable metrics explicitly",
+        "Do not fabricate replacement values",
+        "Add the limitation to the deliverable methodology"
+      ],
+      "episodes": [
+        {
+          "episode_id": "b1d8c2e2-0a5d-4f11-a640-2a1f4e7c8c3a",
+          "recorded_at": "2026-08-07T00:00:00.000000000+00:00",
+          "category": "error-recovery",
+          "result": "mixed",
+          "action_taken": "Attempted direct trend-data access, received HTTP 429/403, then used the rendered public Trending Now interface and marked unavailable comparisons in the CSV and summary.",
+          "error_encountered": "Direct trend comparison and RSS endpoints were rate-limited or forbidden; matplotlib was also unavailable for chart generation.",
+          "lesson": "A blocked API should narrow the claim set rather than trigger synthetic values; a simple standards-compliant SVG can provide a dependable chart fallback when plotting libraries are absent.",
+          "prevention": "Probe endpoint availability early, preserve raw visible evidence separately from inferred analysis, and keep a no-dependency SVG fallback for required graphics."
+        }
+      ]
+    }
+  ],
+  "sync": {
+    "last_observed_at": "2026-08-07T00:00:00.000000000+00:00",
+    "status": "reconciled",
+    "evidence_ids": [
+      "0e4d8bc5-89db-4a4a-a4f9-0f8c3bafc4c7",
+      "b1d8c2e2-0a5d-4f11-a640-2a1f4e7c8c3a"
+    ]
+  }
+}

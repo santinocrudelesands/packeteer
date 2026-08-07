@@ -1,6 +1,0 @@
-{
-  "schema_version": 2,
-  "subagent_name": "placer-ai",
-  "memory_policy": "operational-only",
-  "procedures": []
-}
