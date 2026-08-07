@@ -223,6 +223,10 @@ class GraphTests(unittest.TestCase):
             self.assertEqual(len(data["procedures"]), 1)
             self.assertEqual(len(data["procedures"][0]["episodes"]), 2)
             self.assertEqual(data["sync"]["evidence_ids"], [EPISODE["episode_id"], second["episode_id"]])
+            index = packet.parent / "packet-index.json"
+            index_data = monitor.validate_packet_index(index, "agent-a")
+            self.assertEqual(index_data["procedures"][0]["id"], data["procedures"][0]["id"])
+            self.assertEqual(index_data["procedures"][0]["episode_count"], 2)
             self.assertEqual(monitor.validate_packet(packet, "agent-a")["schema_version"], 2)
 
     def test_packet_generation_has_no_graphiti_or_model_dependency(self):
@@ -243,7 +247,9 @@ class RepositoryExamplesTests(unittest.TestCase):
         self.assertEqual(agents, sorted(agents))
         for agent in agents:
             watcher.validate_irfs(root / agent / "expertise" / "irfs" / "IRFS.json", root)
-            monitor.validate_packet(root / agent / "expertise" / "packet" / "packet.json", agent)
+            packet = root / agent / "expertise" / "packet" / "packet.json"
+            monitor.validate_packet(packet, agent)
+            monitor.validate_packet_index(packet.parent / "packet-index.json", agent)
 
 
 if __name__ == "__main__":

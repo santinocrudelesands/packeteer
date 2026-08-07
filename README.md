@@ -9,4 +9,4 @@ scripts/research-agent.sh    launch one research agent
 scripts/packeteer-reconcile.sh  launch ingestion and packet reconciliation
 ```
 
-Operational memory follows `IRFS.json -> validation -> Agent/OperationalEpisode/Procedure graph -> packet.json`. See [example_subagents/README.md](example_subagents/README.md) and [Memory_Foundry/README.md](Memory_Foundry/README.md).
+Operational memory follows `IRFS.json -> validation -> Agent/OperationalEpisode/Procedure graph -> packet.json + packet-index.json`. Agents receive the compact JSON index at startup and read the full packet only when needed. See [example_subagents/README.md](example_subagents/README.md) and [Memory_Foundry/README.md](Memory_Foundry/README.md).

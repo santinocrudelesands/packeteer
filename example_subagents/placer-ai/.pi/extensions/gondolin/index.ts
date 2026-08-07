@@ -102,8 +102,14 @@ class WriteOnlyProvider extends VirtualProviderClass {
 	lstatSync(path: string, options?: object) { return this.backend.lstatSync(path, options); }
 	readdir(path: string, options?: object) { return this.backend.readdir(path, options); }
 	readdirSync(path: string, options?: object) { return this.backend.readdirSync(path, options); }
-	mkdir(path: string, options?: object) { return this.denyOtherWrite(path); }
-	mkdirSync(path: string, options?: object) { return this.denyOtherWrite(path); }
+	mkdir(path: string, options?: object) {
+		if (path === "/" || path === "") return undefined;
+		return this.denyOtherWrite(path);
+	}
+	mkdirSync(path: string, options?: object) {
+		if (path === "/" || path === "") return undefined;
+		return this.denyOtherWrite(path);
+	}
 	rmdir(path: string) { return this.denyOtherWrite(path); }
 	rmdirSync(path: string) { return this.denyOtherWrite(path); }
 	unlink(path: string) { return this.denyOtherWrite(path); }

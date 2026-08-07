@@ -19,7 +19,7 @@ The graph contains only:
 (:Agent)-[:RECORDED]->(:OperationalEpisode)-[:OBSERVED_PROCEDURE]->(:Procedure)
 ```
 
-Packets are schema version 2. Each reusable procedure is a packet section with an `episodes` array containing the complete operational evidence for every episode that observed that procedure. Procedure sections are deduplicated; episode evidence is not.
+Packets remain schema version 2 as the complete canonical JSON packet. Each reusable procedure is a packet section with an `episodes` array containing the complete operational evidence for every episode that observed that procedure. Procedure sections are deduplicated; episode evidence is not. Reconciliation also writes `packet-index.json`, a compact JSON projection containing procedure summaries for startup progressive disclosure; it is derived from `packet.json` and is not a second source of truth.
 
 `Agent` and `OperationalEpisode` use `group_id=operational-memory-<agent>`. `Procedure` is a shared allowlisted catalog node and has no `group_id`. Ingestion uses unique constraints for `Agent.slug`, `OperationalEpisode.episode_id`, and `Procedure.procedure_key`, plus `MERGE` for both relationships. Repeated ingestion is idempotent, and an episode ID already owned by another agent is rejected.
 

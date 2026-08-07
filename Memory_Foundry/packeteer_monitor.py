@@ -20,6 +20,8 @@ AGENTS_ROOT = Path(os.getenv("SUBAGENTS_ROOT", ROOT / "example_subagents"))
 GROUP_PREFIX = "operational-memory-"
 DEFAULT_INTERVAL = int(os.getenv("PACKETEER_POLL_SECONDS", "30"))
 PACKET_KEYS = {"schema_version", "subagent_name", "memory_policy", "procedures", "sync"}
+INDEX_KEYS = {"schema_version", "subagent_name", "memory_policy", "procedures", "sync"}
+INDEX_PROCEDURE_KEYS = {"id", "name", "summary", "applies_when", "avoid_when", "episode_count"}
 PROCEDURE_KEYS = {"id", "name", "definition", "applies_when", "avoid_when", "steps", "episodes"}
 EPISODE_KEYS = {
     "episode_id", "recorded_at", "category", "result", "action_taken", "error_encountered",
@@ -57,6 +59,53 @@ def valid_machine_id(value):
     from watcher import valid_uuid
     return valid_uuid(value) or (isinstance(value, str) and len(value) == 64
                                  and all(char in "0123456789abcdef" for char in value))
+
+
+def packet_index_from_packet(packet):
+    """Build the compact startup projection from a validated full packet."""
+    return {
+        "schema_version": 1,
+        "subagent_name": packet["subagent_name"],
+        "memory_policy": packet["memory_policy"],
+        "procedures": [
+            {
+                "id": procedure["id"],
+                "name": procedure["name"],
+                "summary": procedure["definition"],
+                "applies_when": procedure["applies_when"],
+                "avoid_when": procedure["avoid_when"],
+                "episode_count": len(procedure["episodes"]),
+            }
+            for procedure in packet["procedures"]
+        ],
+        "sync": packet["sync"],
+    }
+
+
+def validate_packet_index(path, agent):
+    """Validate the compact JSON projection shown to agents at startup."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or set(data) != INDEX_KEYS or data.get("schema_version") != 1:
+        raise ValueError("packet index must use the closed operational schema")
+    if data.get("subagent_name") != agent or data.get("memory_policy") != "operational-only":
+        raise ValueError("packet index identity or memory policy mismatch")
+    if not isinstance(data["procedures"], list) or not isinstance(data["sync"], dict) or set(data["sync"]) != SYNC_KEYS:
+        raise ValueError("invalid packet index procedures or sync shape")
+    if data["sync"]["status"] not in {"never-reconciled", "reconciled", "unchanged", "rejected"}:
+        raise ValueError("invalid packet index sync status")
+    if not isinstance(data["sync"]["evidence_ids"], list) or any(
+            not valid_machine_id(value) for value in data["sync"]["evidence_ids"]):
+        raise ValueError("invalid packet index evidence ids")
+    for procedure in data["procedures"]:
+        if not isinstance(procedure, dict) or set(procedure) != INDEX_PROCEDURE_KEYS:
+            raise ValueError("invalid packet index procedure shape")
+        if not valid_machine_id(procedure["id"]):
+            raise ValueError("invalid packet index procedure id")
+        if not isinstance(procedure["summary"], str) or not procedure["summary"].strip():
+            raise ValueError("packet index summaries must be non-empty strings")
+        if not isinstance(procedure["episode_count"], int) or procedure["episode_count"] < 1:
+            raise ValueError("packet index episode counts must be positive integers")
+    return data
 
 
 def validate_packet(path, agent):
@@ -206,12 +255,19 @@ def reconcile_agent(driver, agent, root=AGENTS_ROOT):
     data = packet_from_rows(agent, rows)
     temporary = packet.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    index = packet.parent / "packet-index.json"
+    index_data = packet_index_from_packet(data)
+    index_temporary = index.with_suffix(".json.tmp")
+    index_temporary.write_text(json.dumps(index_data, indent=2) + "\n", encoding="utf-8")
     try:
         validate_packet(temporary, agent)
+        validate_packet_index(index_temporary, agent)
         temporary.replace(packet)
+        index_temporary.replace(index)
     finally:
         temporary.unlink(missing_ok=True)
-    # The packet is now durable; IRFS is only a write-only inbox for the next cycle.
+        index_temporary.unlink(missing_ok=True)
+    # The packet and its startup projection are now durable; IRFS is only a write-only inbox for the next cycle.
     clear_irfs(agent, root)
     return data
 

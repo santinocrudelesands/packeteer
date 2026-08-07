@@ -7,7 +7,7 @@ description: Writes specific operational lessons to the write-only IRFS inbox at
 
 At the end of the one-prompt session, write reusable operational lessons to `expertise/irfs/IRFS.json`, then exit. IRFS is a write-only inbox: do not read it, inspect it, or depend on its previous contents. The host watcher and packet reconciler own reading, validation, ingestion, and clearing it.
 
-`expertise/packet/packet.json` is read-only. You may read it for prior operational guidance, but never modify, replace, truncate, or delete it.
+`expertise/packet/packet-index.json` is the compact startup summary. Use it to identify relevant procedure IDs, then read `expertise/packet/packet.json` for detailed guidance when useful. Both files are read-only; never modify, replace, truncate, or delete them.
 
 Never persist financial facts, findings, prices, metrics, forecasts, valuations, theses, recommendations, prior research reports, source contents, entity-specific observations, or conclusions. If there are no reusable operational lessons, write a valid empty episode array.
 
