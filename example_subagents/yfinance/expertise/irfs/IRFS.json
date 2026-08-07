@@ -1,0 +1,23 @@
+{
+  "schema_version": 2,
+  "subagent_name": "yfinance",
+  "episodes": [
+    {
+      "episode_id": "c1f8b9b5-4a3e-4a4c-9f1a-1f4d6a0b8c22",
+      "recorded_at": "2026-08-08T00:00:00Z",
+      "category": "verification",
+      "procedure": {
+        "name": "Validate nested test fixtures",
+        "definition": "Ensure synthetic inputs preserve the documented date-to-symbol-to-field shape before invoking a consumer.",
+        "applies_when": ["Tests mutate nested market-like records", "A function accepts more than one input representation"],
+        "avoid_when": ["The fixture is immutable and schema-validated at construction"],
+        "steps": ["Construct one fixture through the same helper used by production code", "Mutate fields at the symbol-record level", "Run a schema or type assertion before the behavior assertion"]
+      },
+      "result": "worked",
+      "action_taken": "Ran the timing test suite after changing the backtest input adapter and inspected the failing fixture traceback.",
+      "error_encountered": "The test inserted a field at the date level instead of inside the symbol record, causing the consumer to treat an integer as a record and raise TypeError: 'int' object is not subscriptable.",
+      "lesson": "A flexible compatibility adapter can expose malformed fixture nesting as a runtime type error; fixture shape must be checked independently of the timing assertion.",
+      "prevention": "Keep explicit nested-record construction in tests and add schema validation or type checks at the boundary before iterating fields."
+    }
+  ]
+}

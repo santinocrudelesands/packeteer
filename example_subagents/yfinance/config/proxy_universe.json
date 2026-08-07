@@ -1,0 +1,8 @@
+{
+  "universe_type": "fixed_proxy_not_historical_top20",
+  "as_of": "2026-08-08",
+  "symbols": ["AAPL","MSFT","NVDA","AMZN","META","GOOGL","AVGO","GOOG","TSLA","BRK-B","LLY","WMT","JPM","V","XOM","MA","ORCL","COST","NFLX","JNJ"],
+  "benchmark": "^GSPC",
+  "lookback_years": 10,
+  "note": "Convenience proxy only; this is not a historically accurate constituent list. Replace with an independently sourced PIT universe to make the strategy claimable."
+}

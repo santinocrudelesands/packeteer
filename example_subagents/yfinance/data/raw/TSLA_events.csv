@@ -1,0 +1,3 @@
+symbol,event_type,timestamp,amount,date,numerator,denominator
+TSLA,splits,1598880600,,1598880600,5.0,1.0
+TSLA,splits,1661434200,,1661434200,3.0,1.0

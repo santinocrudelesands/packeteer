@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "subagent_name": "yfinance",
+  "memory_policy": "operational-only",
+  "procedures": [
+    {
+      "id": "d190a54ea5b70ddda79f657dd2592ce402f6cfb612858228bfad8353323c3643",
+      "name": "Check optional client availability",
+      "summary": "Determine whether a specialized client library is installed before relying on it.",
+      "applies_when": [
+        "Starting a task that may use an optional Python package"
+      ],
+      "avoid_when": [
+        "The implementation is intentionally standard-library-only"
+      ],
+      "episode_count": 1
+    },
+    {
+      "id": "5d730f4a76eceba5668fc58e89dbcc16c4d95dc8d9facb309926845d7ef98aea",
+      "name": "Make targeted edits",
+      "summary": "Match exact source text before applying a patch",
+      "applies_when": [
+        "Patching generated or compact source files"
+      ],
+      "avoid_when": [
+        "Replacing a complete new file"
+      ],
+      "episode_count": 1
+    },
+    {
+      "id": "c996cd45b61684e794d5b670d007658782852cccea266401f5b7eb1270b60843",
+      "name": "Prefer endpoint-specific fallbacks",
+      "summary": "Switch to a compatible data endpoint when a convenience endpoint is unauthorized.",
+      "applies_when": [
+        "A quote endpoint rejects an otherwise valid public request"
+      ],
+      "avoid_when": [
+        "The fallback changes the requested data definition without documentation"
+      ],
+      "episode_count": 1
+    },
+    {
+      "id": "3be893b7e83c23e32147cfc151115cfd0c1b83d4022ea40ab0164e3f8ace3fcd",
+      "name": "Probe optional dependencies",
+      "summary": "Check imports before selecting third-party implementations.",
+      "applies_when": [
+        "Starting a Python task with optional packages"
+      ],
+      "avoid_when": [
+        "A standard-library implementation is already selected"
+      ],
+      "episode_count": 7
+    },
+    {
+      "id": "ea27ddd948c24e3a31b7f501dec5ba967fbbae3692dcd22ac49bd421e51a473a",
+      "name": "Probe optional dependencies",
+      "summary": "Establish available libraries before implementation",
+      "applies_when": [
+        "Starting a Python task with possible third-party dependencies"
+      ],
+      "avoid_when": [
+        "A standard-library implementation is already selected"
+      ],
+      "episode_count": 1
+    },
+    {
+      "id": "352d5999f250480ae7a240f02f3f8adc7fb67a4b7e017298207e331b2d511311",
+      "name": "Probe optional dependencies",
+      "summary": "Establish available libraries before implementation",
+      "applies_when": [
+        "Starting a Python task with possible third-party dependencies"
+      ],
+      "avoid_when": [
+        "A standard-library implementation is already selected"
+      ],
+      "episode_count": 5
+    },
+    {
+      "id": "2f84be7b035edc8b2d0898d1e5c8c37f709c59cca1fbb2fd76e5ddae69e30e32",
+      "name": "Retry rate-limited source requests",
+      "summary": "Recover from transient HTTP throttling without treating a single response as definitive.",
+      "applies_when": [
+        "A public data endpoint returns a rate-limit response"
+      ],
+      "avoid_when": [
+        "The endpoint consistently rejects authenticated or malformed requests"
+      ],
+      "episode_count": 1
+    },
+    {
+      "id": "fd3b4378435a8ed09cc5fff77c30c6e64637a932a1181b7f7e067f6ae4f6fe63",
+      "name": "Retry rate-limited source requests",
+      "summary": "Treat throttling as transient and use a bounded recovery path.",
+      "applies_when": [
+        "A public endpoint returns a rate-limit response"
+      ],
+      "avoid_when": [
+        "The response consistently rejects a malformed request"
+      ],
+      "episode_count": 2
+    },
+    {
+      "id": "3ba7ee54a26adc068613fafa47021a687ace3500d6ca42dd7349681ff78103c0",
+      "name": "Use available package installation paths",
+      "summary": "Verify package-management tooling before attempting installation.",
+      "applies_when": [
+        "A missing dependency might be installed in the current environment"
+      ],
+      "avoid_when": [
+        "A standard-library implementation already satisfies the requirements"
+      ],
+      "episode_count": 1
+    },
+    {
+      "id": "07cf30bbd8d2a80c33ee6c68ce112b239f8ea7f60c25a99eb1c2a0331caf24b4",
+      "name": "Use compatible editing tools",
+      "summary": "Apply changes through the tool matching the requested operation",
+      "applies_when": [
+        "Editing files through an agent tool interface"
+      ],
+      "avoid_when": [
+        "The command executor is intentionally being used"
+      ],
+      "episode_count": 1
+    },
+    {
+      "id": "00d5ab1ce63dff8201841ba00afa07b406685659ee6e6f30d1a4801639ce10e2",
+      "name": "Use portable command syntax",
+      "summary": "Prefer tools and flags available in the execution image.",
+      "applies_when": [
+        "Listing or auditing generated files"
+      ],
+      "avoid_when": [
+        "The runtime command set is verified"
+      ],
+      "episode_count": 1
+    },
+    {
+      "id": "872491a5709091d58fc982c76d63ddba211ae879021b32fdd7c9683b2e8251a3",
+      "name": "Validate benchmark input selection",
+      "summary": "Verify filtering keys select observations rather than dates.",
+      "applies_when": [
+        "Aggregating grouped records"
+      ],
+      "avoid_when": [
+        "Grouping and membership checks are covered by tests"
+      ],
+      "episode_count": 1
+    },
+    {
+      "id": "1c6ceeccf552bd24a51feafbd930ff21f810d05ff12fbf35b6a4abf444b7c7f1",
+      "name": "Validate generated portfolio series",
+      "summary": "Check nonzero denominators and initial state before metric calculation.",
+      "applies_when": [
+        "Constructing a benchmark or equity curve"
+      ],
+      "avoid_when": [
+        "The series has already passed invariant checks"
+      ],
+      "episode_count": 1
+    },
+    {
+      "id": "81f98dfd9afbe5d1fde712909a162cba1312a54c7eb2095eb2498c1754e0983f",
+      "name": "Validate source endpoints",
+      "summary": "Test the minimum endpoint that supports the requested field",
+      "applies_when": [
+        "Investigating vendor data availability"
+      ],
+      "avoid_when": [
+        "The endpoint contract is already verified"
+      ],
+      "episode_count": 1
+    }
+  ],
+  "sync": {
+    "last_observed_at": "2026-08-07T20:00:11.000000000+00:00",
+    "status": "reconciled",
+    "evidence_ids": [
+      "4c3b8c91-0a65-4fdd-9d01-4b56a1b8f001",
+      "4c3b8c91-0a65-4fdd-9d01-4b56a1b8f002",
+      "4c3b8c91-0a65-4fdd-9d01-4b56a1b8f003",
+      "4c3b8c91-0a65-4fdd-9d01-4b56a1b8f004",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000001",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000002",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000003",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000004",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000005",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000006",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000007",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000008",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000009",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000010",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000011",
+      "7a4d2d3e-9f5e-4f03-9b86-000000000012",
+      "a0000000-0000-4000-8000-000000000001",
+      "a0000000-0000-4000-8000-000000000002",
+      "a0000000-0000-4000-8000-000000000003",
+      "a0000000-0000-4000-8000-000000000004",
+      "a0000000-0000-4000-8000-000000000005",
+      "a0000000-0000-4000-8000-000000000006",
+      "a0000000-0000-4000-8000-000000000007",
+      "a0000000-0000-4000-8000-000000000008",
+      "a0000000-0000-4000-8000-000000000009"
+    ]
+  }
+}
