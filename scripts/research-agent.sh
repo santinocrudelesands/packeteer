@@ -12,7 +12,9 @@ for required in \
   "$WORKSPACE/.pi/agents/research-system.md" \
   "$WORKSPACE/.pi/extensions/gondolin" \
   "$WORKSPACE/.pi/skills/irfs" \
-  "$WORKSPACE/expertise/irfs/IRFS.json" \
+  "$WORKSPACE/expertise/irfs/outbox" \
+  "$WORKSPACE/expertise/irfs/processed" \
+  "$WORKSPACE/expertise/irfs/rejected" \
   "$WORKSPACE/expertise/packet/packet.json" \
   "$WORKSPACE/expertise/packet/packet-index.json"; do
   [[ -e "$required" ]] || {

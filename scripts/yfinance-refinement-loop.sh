@@ -10,7 +10,7 @@ mkdir -p "$LOGDIR"
 
 TASK='Build and improve a reproducible, leakage-free backtesting system for a point-in-time top-20 market-cap strategy using Yahoo Finance. Investigate whether Yahoo provides point-in-time historical market-cap and constituent data; never fabricate exact historical membership. Download and audit adjusted and unadjusted prices, dividends, splits, calendars, and missing data. Compute 25-, 100-, and 250-trading-day moving averages; generate close-t signals and next-session execution. Backtest equal-weight and volatility-weighted portfolios with commissions, slippage, turnover, delistings, dividends, cash, and position limits. Perform walk-forward validation, bootstrap confidence intervals, and sensitivity tests. Produce reusable code, tests proving no look-ahead, trade ledger, equity/drawdown charts, metrics, data-quality audit, and limitations report. Preserve useful existing work, fix the highest-impact correctness gaps found in prior artifacts, and save outputs under /workspace. Do not provide investment advice.
 
-This is an operational-error audit. Keep an explicit running count of every failed command, incorrect assumption, malformed data, broken code, Yahoo failure, and verification failure. At the end report the exact count and summarize each error/recovery. Follow the local IRFS skill exactly and write every meaningful error/recovery as a separate valid episode to expertise/irfs/IRFS.json. Do not write financial findings to packet memory. Confirm IRFS was written and exit.'
+This is an operational-error audit. Keep an explicit running count of every failed command, incorrect assumption, malformed data, broken code, Yahoo failure, and verification failure. At the end report the exact count and summarize each error/recovery. Follow the local IRFS skill exactly and commit every meaningful error/recovery as a separate valid event in expertise/irfs/outbox/. Do not write financial findings to packet memory. Confirm the IRFS events were committed and exit.'
 
 REVIEW_SYSTEM="$LOGDIR/reviewer-system.md"
 cat > "$REVIEW_SYSTEM" <<'EOF'
@@ -60,18 +60,12 @@ PY
 
 START_ITERATION="${START_ITERATION:-1}"
 clear_iteration_workspace() {
-  # Preserve .pi, the IRFS inbox, and the reconciled operational packet so the
-  # next isolated agent starts with a clean task workspace but retains memory.
+  # Preserve .pi, IRFS sources/archives, and the reconciled operational packet.
+  # Wait for committed events to be archived before the next isolated session.
   for attempt in $(seq 1 30); do
-    if python3 - "$WORKSPACE/expertise/irfs/IRFS.json" <<'PY'
-import json,sys
-try:
-    d=json.load(open(sys.argv[1]))
-    raise SystemExit(0 if not d.get('episodes') else 1)
-except (FileNotFoundError, json.JSONDecodeError):
-    raise SystemExit(0)
-PY
-    then break; fi
+    if ! find "$WORKSPACE/expertise/irfs/outbox" -maxdepth 1 -name '*.json' | grep -q .; then
+      break
+    fi
     sleep 2
   done
   find "$WORKSPACE" -mindepth 1 -maxdepth 1 ! -name .pi ! -name expertise -exec rm -rf {} +

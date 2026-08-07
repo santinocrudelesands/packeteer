@@ -29,6 +29,7 @@ GROUP_PREFIX = "operational-memory-"
 CATEGORIES = {"workflow", "tooling", "source-selection", "verification", "error-recovery", "coordination"}
 RESULTS = {"worked", "failed", "mixed", "unknown"}
 TOP_LEVEL_KEYS = {"schema_version", "subagent_name", "episodes"}
+EVENT_KEYS = {"schema_version", "subagent_name", "episode"}
 EPISODE_KEYS = {
     "episode_id", "recorded_at", "category", "procedure", "result",
     "action_taken", "error_encountered", "lesson", "prevention",
@@ -47,33 +48,47 @@ PROCEDURE_TEXT_LIMITS = {
 PROCEDURE_LIST_FIELDS = ("applies_when", "avoid_when", "steps")
 
 
-def valid_procedure(value):
+class EpisodeValidationError(ValueError):
+    def __init__(self, reason, field=None):
+        super().__init__(reason)
+        self.field = field
+
+
+def validate_procedure(value):
     """Validate a rich, agent-authored operational procedure object."""
     if not isinstance(value, dict) or set(value) != PROCEDURE_KEYS:
-        return False
+        raise EpisodeValidationError("procedure must use the closed rich-procedure schema", "procedure")
     for field, maximum in PROCEDURE_TEXT_LIMITS.items():
-        try:
-            text = _plain_string(value[field], f"procedure.{field}", maximum)
-        except ValueError:
-            return False
-        if URL_PATTERN.search(text) or FORBIDDEN_MEMORY_TERMS.search(text):
-            return False
+        text = _plain_string(value[field], f"procedure.{field}", maximum)
+        match = URL_PATTERN.search(text) or FORBIDDEN_MEMORY_TERMS.search(text)
+        if match:
+            raise EpisodeValidationError(
+                f"financial-memory firewall rejected procedure.{field} (matched {match.group(0)!r})",
+                f"procedure.{field}",
+            )
     for field in PROCEDURE_LIST_FIELDS:
         values = value[field]
         if not isinstance(values, list) or not values or len(values) > 12:
-            return False
+            raise EpisodeValidationError(
+                f"procedure.{field} must be a non-empty array of at most 12 strings", f"procedure.{field}"
+            )
         for index, item in enumerate(values):
-            try:
-                text = _plain_string(item, f"procedure.{field}[{index}]", 500)
-            except ValueError:
-                return False
-            if URL_PATTERN.search(text) or FORBIDDEN_MEMORY_TERMS.search(text):
-                return False
-    return True
+            path = f"procedure.{field}[{index}]"
+            text = _plain_string(item, path, 500)
+            match = URL_PATTERN.search(text) or FORBIDDEN_MEMORY_TERMS.search(text)
+            if match:
+                raise EpisodeValidationError(
+                    f"financial-memory firewall rejected {path} (matched {match.group(0)!r})", path
+                )
+    return value
 
 
-def procedure_policy():
-    return "a rich operational procedure object with name, definition, applies_when, avoid_when, and steps"
+def valid_procedure(value):
+    try:
+        validate_procedure(value)
+        return True
+    except ValueError:
+        return False
 
 
 def valid_uuid(value):
@@ -84,11 +99,20 @@ def valid_uuid(value):
 
 
 def discover_irfs(root=AGENTS_ROOT):
-    """Return only canonical per-agent IRFS paths."""
+    """Return only canonical per-agent legacy IRFS paths."""
     root = Path(root)
     return sorted(
         path for path in root.glob("*/expertise/irfs/IRFS.json")
         if path.is_file() and path.parent.parent.parent.parent == root
+    )
+
+
+def discover_outbox(root=AGENTS_ROOT):
+    """Return committed events only; .tmp and other unready names are ignored."""
+    root = Path(root)
+    return sorted(
+        path for path in root.glob("*/expertise/irfs/outbox/*.json")
+        if path.is_file() and path.parent.parent.parent.parent.parent == root
     )
 
 
@@ -103,38 +127,73 @@ def agent_from_path(path, root=AGENTS_ROOT):
     return relative.parts[0]
 
 
+def agent_from_event_path(path, root=AGENTS_ROOT):
+    path, root = Path(path).resolve(), Path(root).resolve()
+    try:
+        relative = path.relative_to(root)
+    except ValueError as error:
+        raise ValueError("event path is outside the subagent root") from error
+    if len(relative.parts) != 5 or relative.parts[1:4] != ("expertise", "irfs", "outbox"):
+        raise ValueError("event path is not a canonical agent outbox path")
+    return relative.parts[0]
+
+
 def _plain_string(value, field, maximum=1000):
     if not isinstance(value, str) or not value.strip() or len(value) > maximum:
-        raise ValueError(f"{field} must be a non-empty string of at most {maximum} characters")
+        raise EpisodeValidationError(
+            f"{field} must be a non-empty string of at most {maximum} characters", field
+        )
     if any(ord(char) < 32 and char not in "\t\n" for char in value):
-        raise ValueError(f"{field} contains control characters")
+        raise EpisodeValidationError(f"{field} contains control characters", field)
     return value.strip()
 
 
 def validate_episode(episode):
     if not isinstance(episode, dict) or set(episode) != EPISODE_KEYS:
-        raise ValueError("each episode must use the closed operational episode schema")
+        raise EpisodeValidationError("each episode must use the closed operational episode schema", "episode")
     episode_id = _plain_string(episode["episode_id"], "episode_id", 36)
     if not valid_uuid(episode_id):
-        raise ValueError("episode_id must be a UUID")
+        raise EpisodeValidationError("episode_id must be a UUID", "episode_id")
     recorded_at = _plain_string(episode["recorded_at"], "recorded_at", 64)
     try:
         if datetime.fromisoformat(recorded_at.replace("Z", "+00:00")).tzinfo is None:
             raise ValueError
     except ValueError as error:
-        raise ValueError("recorded_at must be an ISO-8601 timestamp with timezone") from error
-    if episode["category"] not in CATEGORIES or episode["result"] not in RESULTS:
-        raise ValueError("invalid operational category or result")
-    if not valid_procedure(episode["procedure"]):
-        raise ValueError("invalid or non-operational procedure: " + procedure_policy())
+        raise EpisodeValidationError(
+            "recorded_at must be an ISO-8601 timestamp with timezone", "recorded_at"
+        ) from error
+    if episode["category"] not in CATEGORIES:
+        raise EpisodeValidationError("invalid operational category", "category")
+    if episode["result"] not in RESULTS:
+        raise EpisodeValidationError("invalid operational result", "result")
+    validate_procedure(episode["procedure"])
     for field in OPERATIONAL_TEXT_FIELDS:
         value = _plain_string(episode[field], field, 500)
         match = URL_PATTERN.search(value) or FORBIDDEN_MEMORY_TERMS.search(value)
         if match:
-            raise ValueError(f"financial-memory firewall rejected {field} (matched {match.group(0)!r})")
+            raise EpisodeValidationError(
+                f"financial-memory firewall rejected {field} (matched {match.group(0)!r})", field
+            )
     if episode["error_encountered"].strip().lower() == "none" and episode["result"] == "failed":
-        raise ValueError("failed episodes must describe the operational error encountered")
+        raise EpisodeValidationError(
+            "failed episodes must describe the operational error encountered", "error_encountered"
+        )
     return episode
+
+
+def validate_event(path, root=AGENTS_ROOT):
+    """Validate one committed, identity-bound outbox event."""
+    agent = agent_from_event_path(path, root)
+    with Path(path).open(encoding="utf-8") as file:
+        data = json.load(file)
+    if not isinstance(data, dict) or set(data) != EVENT_KEYS or data.get("schema_version") != 2:
+        raise EpisodeValidationError("event must use operational outbox schema version 2", "$")
+    if data.get("subagent_name") != agent:
+        raise EpisodeValidationError(f"subagent_name must match containing directory: {agent}", "subagent_name")
+    episode = validate_episode(data.get("episode"))
+    if Path(path).name != episode["episode_id"] + ".json":
+        raise EpisodeValidationError("committed filename must be <episode_id>.json", "episode_id")
+    return data
 
 
 def validate_irfs(path, root=AGENTS_ROOT):
@@ -188,6 +247,7 @@ SET a.display_name = $display_name,
 MERGE (e:OperationalEpisode {episode_id: $episode_id})
 ON CREATE SET e.agent_slug = $agent_slug,
               e.group_id = $group_id,
+              e.content_digest = $content_digest,
               e.category = $category,
               e.result = $result,
               e.action_taken = $action_taken,
@@ -197,13 +257,17 @@ ON CREATE SET e.agent_slug = $agent_slug,
               e.recorded_at = datetime($recorded_at)
 WITH a, e
 WHERE e.agent_slug = $agent_slug AND e.group_id = $group_id
-SET e.category = $category,
-    e.result = $result,
-    e.action_taken = $action_taken,
-    e.error_encountered = $error_encountered,
-    e.lesson = $lesson,
-    e.prevention = $prevention,
-    e.recorded_at = datetime($recorded_at)
+  AND (e.content_digest = $content_digest OR (
+    e.content_digest IS NULL
+    AND e.category = $category AND e.result = $result
+    AND e.action_taken = $action_taken AND e.error_encountered = $error_encountered
+    AND e.lesson = $lesson AND e.prevention = $prevention
+    AND e.recorded_at = datetime($recorded_at)
+    AND EXISTS {
+      MATCH (e)-[:OBSERVED_PROCEDURE]->(:Procedure {procedure_key: $procedure_key})
+    }
+  ))
+SET e.content_digest = coalesce(e.content_digest, $content_digest)
 MERGE (p:Procedure {procedure_key: $procedure_key})
 SET p.name = $procedure_name,
     p.definition = $procedure_definition,
@@ -232,6 +296,7 @@ def write_episode(driver, agent, episode):
         "display_name": agent,
         "group_id": group_id(agent),
         "episode_id": episode["episode_id"],
+        "content_digest": canonical_digest(episode),
         "category": episode["category"],
         "result": episode["result"],
         "action_taken": episode["action_taken"],
@@ -250,7 +315,7 @@ def write_episode(driver, agent, episode):
     with driver.session(database=database) as session:
         record = session.run(WRITE_EPISODE_QUERY, **parameters).single()
     if record is None:
-        raise ValueError("episode_id is already owned by another agent")
+        raise ValueError("episode_id is already owned by another agent or has different content")
 
 
 def send_to_neo4j(agent, episode):
@@ -300,6 +365,20 @@ class IngestionQueue:
             """)
             connection.execute("CREATE INDEX IF NOT EXISTS ingestion_jobs_status ON ingestion_jobs(status, created_at)")
             connection.execute("CREATE INDEX IF NOT EXISTS ingestion_jobs_agent ON ingestion_jobs(agent, created_at)")
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS ingested_events (
+                    agent TEXT NOT NULL,
+                    episode_id TEXT NOT NULL,
+                    content_digest TEXT NOT NULL,
+                    completed_at TEXT NOT NULL,
+                    PRIMARY KEY (agent, episode_id)
+                )
+            """)
+            connection.execute("""
+                INSERT OR IGNORE INTO ingested_events (agent, episode_id, content_digest, completed_at)
+                SELECT agent, episode_id, content_digest, completed_at FROM ingestion_jobs
+                WHERE status='completed' AND completed_at IS NOT NULL ORDER BY completed_at
+            """)
             if recover_in_flight:
                 now = utc_now()
                 connection.execute(
@@ -315,8 +394,8 @@ class IngestionQueue:
         return connection
 
     @staticmethod
-    def _key(agent, episode_id, digest):
-        return canonical_digest({"agent": agent, "episode_id": episode_id, "content_digest": digest})
+    def _key(agent, episode_id, _digest=None):
+        return canonical_digest({"agent": agent, "episode_id": episode_id})
 
     @staticmethod
     def _job(row):
@@ -329,8 +408,21 @@ class IngestionQueue:
         validate_episode(episode)  # Firewall runs before SQLite receives payload text.
         payload = json.dumps(episode, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(payload.encode()).hexdigest()
-        key, now = self._key(agent, episode["episode_id"], digest), utc_now()
+        key, now = self._key(agent, episode["episode_id"]), utc_now()
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            existing = connection.execute(
+                """SELECT content_digest FROM ingestion_jobs WHERE agent=? AND episode_id=?
+                   UNION ALL
+                   SELECT content_digest FROM ingested_events WHERE agent=? AND episode_id=? LIMIT 1""",
+                (agent, episode["episode_id"], agent, episode["episode_id"]),
+            ).fetchone()
+            if existing:
+                if existing["content_digest"] != digest:
+                    raise EpisodeValidationError(
+                        "episode_id is already queued with different content", "episode_id"
+                    )
+                return False
             cursor = connection.execute(
                 """INSERT OR IGNORE INTO ingestion_jobs
                    (job_key, agent, source_irfs_path, episode_id, content_digest, episode_payload,
@@ -396,6 +488,12 @@ class IngestionQueue:
     def complete(self, key):
         now = utc_now()
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                """INSERT OR IGNORE INTO ingested_events (agent, episode_id, content_digest, completed_at)
+                   SELECT agent, episode_id, content_digest, ? FROM ingestion_jobs WHERE job_key=?""",
+                (now, key),
+            )
             connection.execute(
                 """UPDATE ingestion_jobs SET status='completed', updated_at=?, completed_at=?,
                    last_error=NULL WHERE job_key=?""",
@@ -421,11 +519,82 @@ class Watcher:
         self.root, self.store, self.sender = Path(root), IngestionQueue(state_file), sender
         self.worker_limit = max(1, worker_limit)
 
-    def process(self, path):
-        """Filesystem-facing path: validate and enqueue only."""
+    def reject(self, agent, path, error, episode_id=None, source_key=None):
+        """Keep the source and atomically publish a machine-readable rejection report."""
+        path = Path(path)
+        rejected = self.root / agent / "expertise" / "irfs" / "rejected"
+        rejected.mkdir(parents=True, exist_ok=True)
+        key = source_key or path.name
+        safe_key = re.sub(r"[^a-zA-Z0-9._-]", "_", key)
+        report = rejected / f"{safe_key}.rejection.json"
+        data = {
+            "schema_version": 1,
+            "status": "rejected",
+            "subagent_name": agent,
+            "episode_id": episode_id,
+            "source": key,
+            "field": getattr(error, "field", None),
+            "reason": str(error),
+            "rejected_at": utc_now(),
+        }
+        temporary = report.with_suffix(report.suffix + ".tmp")
+        temporary.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        temporary.replace(report)
+        return report
+
+    def process_legacy(self, path):
+        """Enqueue valid legacy entries independently; preserve and report invalid ones."""
         agent = agent_from_path(path, self.root)
-        for episode in validate_irfs(path, self.root)["episodes"]:
-            self.store.enqueue(path, agent, episode)
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            self.reject(agent, path, EpisodeValidationError(str(error), "$"))
+            return
+        if not isinstance(data, dict) or set(data) != TOP_LEVEL_KEYS or data.get("schema_version") != 2:
+            self.reject(agent, path, EpisodeValidationError(
+                "IRFS must use operational schema version 2 with no extra fields", "$"
+            ))
+            return
+        if data.get("subagent_name") != agent:
+            self.reject(agent, path, EpisodeValidationError(
+                f"subagent_name must match containing directory: {agent}", "subagent_name"
+            ))
+            return
+        if not isinstance(data.get("episodes"), list):
+            self.reject(agent, path, EpisodeValidationError("episodes must be an array", "episodes"))
+            return
+        seen_ids = set()
+        for index, episode in enumerate(data["episodes"]):
+            episode_id = episode.get("episode_id") if isinstance(episode, dict) else None
+            key = f"IRFS.json#episodes[{index}]"
+            try:
+                validate_episode(episode)
+                if episode_id in seen_ids:
+                    raise EpisodeValidationError("episode_id values must be unique within an IRFS", "episode_id")
+                seen_ids.add(episode_id)
+                self.store.enqueue(path, agent, episode)
+            except (ValueError, TypeError) as error:
+                self.reject(agent, path, error, episode_id, key)
+
+    def process(self, path):
+        """Validate and enqueue one committed event or each legacy entry independently."""
+        path = Path(path)
+        if path.name == "IRFS.json":
+            self.process_legacy(path)
+            return
+        agent = agent_from_event_path(path, self.root)
+        try:
+            event = validate_event(path, self.root)
+            self.store.enqueue(path, agent, event["episode"])
+        except (OSError, json.JSONDecodeError, ValueError, TypeError) as error:
+            episode_id = path.stem if valid_uuid(path.stem) else None
+            if episode_id is None:
+                try:
+                    candidate = json.loads(path.read_text(encoding="utf-8")).get("episode", {}).get("episode_id")
+                    episode_id = candidate if isinstance(candidate, str) else None
+                except (OSError, json.JSONDecodeError, AttributeError):
+                    pass
+            self.reject(agent, path, error, episode_id)
 
     def deliver(self, job):
         try:
@@ -453,33 +622,30 @@ class Watcher:
                 active.append(future)
 
     def run(self):
-        print(f"Watching {self.root}/*/expertise/irfs/IRFS.json with {self.worker_limit} ingestion worker(s); press Ctrl-C to stop", flush=True)
-        # Agents write the inbox through a mounted filesystem. A JSON document can
-        # therefore be observed between truncate and completion. Require the same
-        # size/mtime on two polls before reading it, and remember rejected stamps so
-        # one bad snapshot cannot flood stderr forever. A later write gets a new
-        # stamp and is still retried normally.
-        mtimes, stable_stamps, active = {}, {}, []
+        print(
+            f"Watching {self.root}/*/expertise/irfs/outbox/*.json (plus legacy IRFS.json) "
+            f"with {self.worker_limit} ingestion worker(s); press Ctrl-C to stop",
+            flush=True,
+        )
+        mtimes, legacy_stamps, active = {}, {}, []
         with ThreadPoolExecutor(max_workers=self.worker_limit) as pool:
             while True:
-                for path in discover_irfs(self.root):
+                for path in discover_outbox(self.root) + discover_irfs(self.root):
                     try:
                         stamp = (path.stat().st_mtime_ns, path.stat().st_size)
-                        if stable_stamps.get(path) != stamp:
-                            stable_stamps[path] = stamp
-                            continue
+                        if path.name == "IRFS.json" and legacy_stamps.get(path) != stamp:
+                            legacy_stamps[path] = stamp
+                            continue  # Legacy direct writes still need two stable polls.
                         if mtimes.get(path) == stamp:
                             continue
                         try:
                             self.process(path)
                         except Exception as error:
-                            print(f"IRFS rejected {path}: {error}", file=sys.stderr, flush=True)
+                            print(f"IRFS source rejected {path}: {error}", file=sys.stderr, flush=True)
                         finally:
-                            # Rejections are terminal for this exact snapshot;
-                            # agents must write a corrected snapshot to retry.
                             mtimes[path] = stamp
                     except Exception as error:
-                        print(f"IRFS rejected {path}: {error}", file=sys.stderr, flush=True)
+                        print(f"IRFS source rejected {path}: {error}", file=sys.stderr, flush=True)
                 self.start_ready(pool, active)
                 time.sleep(POLL_SECONDS)
 

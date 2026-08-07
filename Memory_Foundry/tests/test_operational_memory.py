@@ -1,5 +1,6 @@
 import copy
 import json
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -38,6 +39,8 @@ def make_agent(root, name, episodes=None):
     irfs = root / name / "expertise" / "irfs" / "IRFS.json"
     packet = root / name / "expertise" / "packet" / "packet.json"
     irfs.parent.mkdir(parents=True)
+    for directory in ("outbox", "processed", "rejected"):
+        (irfs.parent / directory).mkdir()
     packet.parent.mkdir(parents=True)
     irfs.write_text(json.dumps({"schema_version": 2, "subagent_name": name, "episodes": episodes or []}))
     packet.write_text(json.dumps({
@@ -45,6 +48,12 @@ def make_agent(root, name, episodes=None):
         "sync": {"last_observed_at": None, "status": "never-reconciled", "evidence_ids": []},
     }))
     return irfs, packet
+
+
+def write_event(root, agent, episode=EPISODE, suffix=".json"):
+    path = root / agent / "expertise" / "irfs" / "outbox" / f"{episode['episode_id']}{suffix}"
+    path.write_text(json.dumps({"schema_version": 2, "subagent_name": agent, "episode": episode}))
+    return path
 
 
 class Result:
@@ -79,14 +88,16 @@ class MemorySession:
         if query == watcher.WRITE_EPISODE_QUERY:
             slug, episode_id = params["agent_slug"], params["episode_id"]
             existing = self.graph.episodes.get(episode_id)
-            if existing and existing["agent_slug"] != slug:
+            if existing and (existing["agent_slug"] != slug
+                             or existing["content_digest"] != params["content_digest"]):
                 return Result()
             self.graph.agents[slug] = {
                 "slug": slug, "display_name": params["display_name"], "group_id": params["group_id"],
             }
-            self.graph.episodes[episode_id] = {
-                key: params[key] for key in ("episode_id", "agent_slug", "group_id", "category", "result", "action_taken", "error_encountered", "lesson", "prevention", "recorded_at")
-            }
+            if not existing:
+                self.graph.episodes[episode_id] = {
+                    key: params[key] for key in ("episode_id", "agent_slug", "group_id", "content_digest", "category", "result", "action_taken", "error_encountered", "lesson", "prevention", "recorded_at")
+                }
             key = params["procedure_key"]
             self.graph.procedures[key] = {
                 "procedure_key": key,
@@ -174,6 +185,114 @@ class ValidationTests(unittest.TestCase):
             self.assertEqual(json.loads(irfs.read_text())["episodes"][0]["procedure"], "not a procedure object")
 
 
+class OutboxTests(unittest.TestCase):
+    def test_partial_unready_file_is_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_agent(root, "agent-a")
+            temporary = write_event(root, "agent-a", suffix=".json.tmp")
+            temporary.write_text('{"schema_version": 2')
+            self.assertEqual(watcher.discover_outbox(root), [])
+
+    def test_valid_and_invalid_events_are_handled_independently_with_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_agent(root, "agent-a")
+            valid = write_event(root, "agent-a")
+            invalid_episode = {**EPISODE, "episode_id": "123e4567-e89b-12d3-a456-426614174001", "category": "research"}
+            invalid = write_event(root, "agent-a", invalid_episode)
+            service = watcher.Watcher(root, root / "queue.sqlite3", sender=lambda *_: None)
+            service.process(invalid)
+            service.process(valid)
+            self.assertEqual([job["episode_id"] for job in service.store.list()], [EPISODE["episode_id"]])
+            report = next((root / "agent-a" / "expertise" / "irfs" / "rejected").glob("*.rejection.json"))
+            rejection = json.loads(report.read_text())
+            self.assertEqual(rejection["episode_id"], invalid_episode["episode_id"])
+            self.assertEqual(rejection["field"], "category")
+            self.assertIn("invalid operational category", rejection["reason"])
+            self.assertTrue(invalid.exists())
+
+    def test_duplicate_event_is_sqlite_idempotent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_agent(root, "agent-a")
+            event = write_event(root, "agent-a")
+            service = watcher.Watcher(root, root / "queue.sqlite3", sender=lambda *_: None)
+            service.process(event)
+            service.process(event)
+            self.assertEqual(len(service.store.list()), 1)
+            job = service.store.list()[0]
+            service.store.complete(job["job_id"])
+            with sqlite3.connect(service.store.path) as connection:
+                connection.execute("DELETE FROM ingestion_jobs")  # Simulate completed-job retention pruning.
+            service.process(event)
+            self.assertEqual(service.store.list(), [])
+
+    def test_legacy_valid_entry_survives_invalid_sibling(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            invalid = {**EPISODE, "episode_id": "123e4567-e89b-12d3-a456-426614174001", "lesson": "Remember the stock price"}
+            irfs, _ = make_agent(root, "agent-a", [invalid, EPISODE])
+            service = watcher.Watcher(root, root / "queue.sqlite3", sender=lambda *_: None)
+            service.process(irfs)
+            self.assertEqual([job["episode_id"] for job in service.store.list()], [EPISODE["episode_id"]])
+            reports = list((irfs.parent / "rejected").glob("*.rejection.json"))
+            self.assertEqual(len(reports), 1)
+            self.assertEqual(json.loads(reports[0].read_text())["field"], "lesson")
+            self.assertEqual(len(json.loads(irfs.read_text())["episodes"]), 2)
+
+    def test_reconciliation_archives_only_content_confirmed_events(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_agent(root, "agent-a")
+            confirmed = write_event(root, "agent-a")
+            other_episode = {**EPISODE, "episode_id": "123e4567-e89b-12d3-a456-426614174001"}
+            unconfirmed = write_event(root, "agent-a", other_episode)
+            ingested = {EPISODE["episode_id"]: monitor.digest(EPISODE)}
+            archived = monitor.archive_outbox("agent-a", root, ingested)
+            self.assertEqual([path.name for path in archived], [confirmed.name])
+            self.assertFalse(confirmed.exists())
+            self.assertTrue((confirmed.parent.parent / "processed" / confirmed.name).exists())
+            self.assertTrue(unconfirmed.exists())
+
+    def test_returned_digest_archives_when_neo4j_normalizes_timestamp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_agent(root, "agent-a")
+            event = write_event(root, "agent-a")
+            graph = MemoryGraph()
+            watcher.write_episode(graph, "agent-a", EPISODE)
+            graph.episodes[EPISODE["episode_id"]]["recorded_at"] = "2026-01-01T00:00:00+00:00"
+            monitor.reconcile_agent(graph, "agent-a", root)
+            self.assertFalse(event.exists())
+            self.assertTrue((event.parent.parent / "processed" / event.name).exists())
+
+    def test_legacy_graph_row_safely_normalizes_equivalent_timestamp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_agent(root, "agent-a")
+            event = write_event(root, "agent-a")
+            graph = MemoryGraph()
+            watcher.write_episode(graph, "agent-a", EPISODE)
+            stored = graph.episodes[EPISODE["episode_id"]]
+            stored.pop("content_digest")
+            stored["recorded_at"] = "2026-01-01T00:00:00+00:00"
+            monitor.reconcile_agent(graph, "agent-a", root)
+            self.assertFalse(event.exists())
+            self.assertTrue((event.parent.parent / "processed" / event.name).exists())
+
+    def test_legacy_reconciliation_removes_only_confirmed_valid_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            invalid = {**EPISODE, "episode_id": "123e4567-e89b-12d3-a456-426614174001", "procedure": "invalid"}
+            unprocessed = {**EPISODE, "episode_id": "123e4567-e89b-12d3-a456-426614174002"}
+            irfs, _ = make_agent(root, "agent-a", [EPISODE, invalid, unprocessed])
+            self.assertTrue(monitor.clear_irfs(
+                "agent-a", root, {EPISODE["episode_id"]: monitor.digest(EPISODE)}
+            ))
+            self.assertEqual(json.loads(irfs.read_text())["episodes"], [invalid, unprocessed])
+
+
 class GraphTests(unittest.TestCase):
     def test_schema_and_ingestion_are_idempotent(self):
         graph = MemoryGraph()
@@ -200,6 +319,14 @@ class GraphTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "another agent"):
             watcher.write_episode(graph, "agent-b", EPISODE)
         self.assertNotIn(("agent-b", EPISODE["episode_id"]), graph.recorded)
+
+    def test_episode_id_cannot_mutate_existing_content(self):
+        graph = MemoryGraph()
+        watcher.write_episode(graph, "agent-a", EPISODE)
+        changed = {**EPISODE, "lesson": "Use a different operational process"}
+        with self.assertRaisesRegex(ValueError, "different content"):
+            watcher.write_episode(graph, "agent-a", changed)
+        self.assertEqual(graph.episodes[EPISODE["episode_id"]]["lesson"], EPISODE["lesson"])
 
     def test_shared_procedure_does_not_break_packet_isolation(self):
         graph = MemoryGraph()

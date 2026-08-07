@@ -5,13 +5,17 @@ Memory Foundry persists only allowlisted operational lessons. Financial facts, c
 ## Flow
 
 ```text
-example_subagents/<agent>/expertise/irfs/IRFS.json
-  -> schema, identity, category, result, and procedure validation
+example_subagents/<agent>/expertise/irfs/outbox/<episode_id>.json
+  -> independent schema, identity, category, result, and procedure validation
   -> SQLite delivery queue
   -> deterministic Neo4j MERGE
   -> agent-scoped Neo4j query
-  -> example_subagents/<agent>/expertise/packet/packet.json
+  -> processed/<episode_id>.json + read-only packet.json / packet-index.json
 ```
+
+Each event is one closed schema-version-2 envelope containing `subagent_name` and one rich `episode`. Writers create a hidden temporary file such as `.UUID.json.tmp`, flush it, atomically rename it to `outbox/UUID.json`, then fsync the outbox directory so the commit survives a crash. The watcher discovers only final `*.json` names, so partial or uncommitted files are invisible. Final filenames must match the episode UUID and are immutable.
+
+Validation is event-scoped. A bad event cannot block valid siblings and is never automatically deleted. The watcher writes `rejected/<source>.rejection.json` with the episode ID when available, field/path when known, reason, and timestamp; the original remains in `outbox/`. Valid events enter SQLite only after the operational firewall passes. Queue identity is `(agent, episode_id)`: exact duplicates are no-ops, while reuse of an ID with different content is rejected. A durable SQLite completion ledger preserves idempotency even after completed delivery jobs are pruned.
 
 The graph contains only:
 
@@ -35,7 +39,13 @@ RETURN e.episode_id, e.category, e.result, e.recorded_at, p.text
 ORDER BY e.recorded_at, e.episode_id
 ```
 
-There is no inference, model call, extraction, or snapshot dependency in either direction.
+There is no inference, model call, extraction, or snapshot dependency in either direction. Packets remain deterministic and agent-read-only.
+
+## Reconciliation and migration
+
+After packet and index files are validated and atomically replaced, reconciliation compares each source episode’s complete canonical digest with graph evidence. Only exact matches move from `outbox/` to immutable `processed/`. Invalid, conflicting, failed, or merely queued files remain untouched.
+
+`IRFS.json` remains a supported legacy source. The watcher validates and queues each legacy array entry independently, so one invalid entry does not hide valid siblings. Reconciliation removes only independently valid entries whose complete content is confirmed in Neo4j; invalid and unprocessed entries remain in the legacy file. New agents and sessions must use the outbox protocol. No bulk migration is required: start the updated watcher and reconciler and let them drain existing legacy entries safely.
 
 ## Rich procedures
 

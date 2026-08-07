@@ -7,11 +7,15 @@ A valid research subagent directory must contain:
 - `.pi/agents/research-system.md`
 - `.pi/extensions/gondolin/`
 - `.pi/skills/irfs/`
-- `expertise/irfs/IRFS.json` (write-only inbox for the subagent; cleared after reconciliation)
+- `expertise/irfs/outbox/` (write-only committed event files)
+- `expertise/irfs/processed/` and `rejected/` (host-owned archives and rejection reports)
+- `expertise/irfs/IRFS.json` (legacy migration inbox; host-owned)
 - `expertise/packet/packet.json` (read-only complete operational memory)
 - `expertise/packet/packet-index.json` (read-only compact startup summary)
 
-The `subagent_name` in all JSON files must match the directory name. Financial research is ephemeral; only subject-independent operational process lessons may be written to the IRFS or operational-only packet. The local `packet-index` Pi extension loads `packet-index.json` during session startup and appends it to the agent system prompt; the subagent can read `packet.json` for detailed guidance when needed. The Gondolin workspace mounts IRFS as write-only and packet as read-only; the host watcher and reconciler own all reads and packet rewrites.
+The `subagent_name` in all JSON files must match the directory name. Financial research is ephemeral; only subject-independent operational process lessons may be written to the outbox or operational-only packet. Each episode is wrapped as one schema-version-2 event, written to a hidden `.json.tmp` file, flushed, atomically renamed to `outbox/<episode_id>.json`, and committed by fsyncing the outbox directory; only that final name is ready. Agents never modify committed files. The host validates events independently, leaves invalid sources in place with JSON reports under `rejected/`, and moves only graph-confirmed events to `processed/`.
+
+The local `packet-index` Pi extension loads `packet-index.json` during session startup and appends it to the agent system prompt; the subagent can read `packet.json` for detailed guidance when needed. The Gondolin workspace mounts IRFS as write-only and packet as read-only; the host watcher and reconciler own all reads and packet rewrites. Existing `IRFS.json` files need no manual conversion: valid legacy entries are independently queued and only confirmed entries are removed, while invalid or unprocessed entries remain.
 
 Launch one from the repository root:
 

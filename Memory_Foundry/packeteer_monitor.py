@@ -6,7 +6,7 @@ import json
 import os
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,7 +35,8 @@ MATCH (a:Agent {slug: $agent_slug})-[:RECORDED]->(e:OperationalEpisode)
 WHERE e.group_id = $group_id
   AND e.agent_slug = $agent_slug
   AND p.allowed = true
-RETURN e.episode_id AS episode_id, e.category AS category, e.result AS result,
+RETURN e.episode_id AS episode_id, e.content_digest AS content_digest,
+       e.category AS category, e.result AS result,
        e.recorded_at AS recorded_at, e.action_taken AS action_taken,
        e.error_encountered AS error_encountered, e.lesson AS lesson,
        e.prevention AS prevention, p.name AS procedure_name,
@@ -218,39 +219,118 @@ def packet_from_rows(agent, rows):
     }
 
 
+def _episode_from_row(row):
+    return {
+        "episode_id": row["episode_id"],
+        "recorded_at": _timestamp(row["recorded_at"]),
+        "category": row["category"],
+        "procedure": {
+            "name": row["procedure_name"],
+            "definition": row["procedure_definition"],
+            "applies_when": row["procedure_applies_when"],
+            "avoid_when": row["procedure_avoid_when"],
+            "steps": row["procedure_steps"],
+        },
+        "result": row["result"],
+        "action_taken": row["action_taken"],
+        "error_encountered": row["error_encountered"],
+        "lesson": row["lesson"],
+        "prevention": row["prevention"],
+    }
+
+
+def _normalized_episode_digest(episode):
+    """Canonicalize only the ISO timestamp representation for legacy graph rows."""
+    normalized = dict(episode)
+    timestamp = datetime.fromisoformat(normalized["recorded_at"].replace("Z", "+00:00"))
+    normalized["recorded_at"] = timestamp.astimezone(timezone.utc).isoformat()
+    return digest(normalized)
+
+
+def _confirmed_digests(rows):
+    """Prefer the original ingest digest; normalize time only for pre-digest rows."""
+    confirmed = {}
+    for row in rows:
+        content_digest = row.get("content_digest")
+        if content_digest is None:
+            content_digest = ("legacy", _normalized_episode_digest(_episode_from_row(row)))
+        elif not (isinstance(content_digest, str) and len(content_digest) == 64
+                  and all(char in "0123456789abcdef" for char in content_digest)):
+            continue
+        confirmed[row["episode_id"]] = content_digest
+    return confirmed
+
+
+def _confirmed(episode, ingested):
+    if ingested is None:
+        return False
+    if isinstance(ingested, dict):
+        expected = ingested.get(episode.get("episode_id"))
+        if isinstance(expected, tuple) and expected[:1] == ("legacy",):
+            return expected[1] == _normalized_episode_digest(episode)
+        return expected == digest(episode)
+    return episode.get("episode_id") in set(ingested)  # Backward-compatible API.
+
+
 def clear_irfs(agent, root=AGENTS_ROOT, ingested_episode_ids=None):
-    """Reset the inbox only after every current episode is validated and ingested."""
+    """Remove only independently valid legacy episodes confirmed in the graph."""
     irfs = Path(root) / agent / "expertise" / "irfs" / "IRFS.json"
     try:
-        from watcher import validate_irfs
-        data = validate_irfs(irfs, root)
-    except (OSError, json.JSONDecodeError, ValueError):
-        # Invalid snapshots belong to the agent for correction; never erase them.
+        data = json.loads(irfs.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
         return False
-    episodes = data.get("episodes", [])
-    if not episodes:
+    if (not isinstance(data, dict) or set(data) != {"schema_version", "subagent_name", "episodes"}
+            or data.get("schema_version") != 2 or data.get("subagent_name") != agent
+            or not isinstance(data.get("episodes"), list)):
         return False
-    if ingested_episode_ids is not None:
-        current_ids = {episode["episode_id"] for episode in episodes}
-        if not current_ids.issubset(set(ingested_episode_ids)):
-            return False
-    empty = {
-        "schema_version": data["schema_version"],
-        "subagent_name": agent,
-        "episodes": [],
-    }
-    temporary = irfs.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps(empty, indent=2) + "\n", encoding="utf-8")
-    try:
-        from watcher import validate_episode
-        if empty["schema_version"] != 2 or empty["subagent_name"] != agent:
-            raise ValueError("invalid empty IRFS identity")
-        for episode in empty["episodes"]:
+    from watcher import validate_episode
+    remaining, removed = [], False
+    for episode in data["episodes"]:
+        try:
             validate_episode(episode)
+        except (ValueError, TypeError):
+            remaining.append(episode)  # Invalid material always remains for correction.
+            continue
+        if _confirmed(episode, ingested_episode_ids):
+            removed = True
+        else:
+            remaining.append(episode)
+    if not removed:
+        return False
+    updated = {**data, "episodes": remaining}
+    temporary = irfs.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(updated, indent=2) + "\n", encoding="utf-8")
+    try:
         temporary.replace(irfs)
     finally:
         temporary.unlink(missing_ok=True)
     return True
+
+
+def archive_outbox(agent, root, ingested):
+    """Archive committed events only when their complete content matches Neo4j."""
+    from watcher import discover_outbox, validate_event
+
+    archived = []
+    for path in discover_outbox(root):
+        try:
+            if path.parts[-5] != agent:
+                continue
+            episode = validate_event(path, root)["episode"]
+        except (OSError, json.JSONDecodeError, ValueError, TypeError):
+            continue
+        if not _confirmed(episode, ingested):
+            continue
+        processed = path.parent.parent / "processed"
+        processed.mkdir(parents=True, exist_ok=True)
+        destination = processed / path.name
+        if destination.exists():
+            if destination.read_bytes() == path.read_bytes():
+                path.unlink()  # Exact, graph-confirmed duplicate is already archived.
+            continue  # Never overwrite an immutable archive.
+        path.replace(destination)
+        archived.append(destination)
+    return archived
 
 
 def reconcile_agent(driver, agent, root=AGENTS_ROOT):
@@ -274,9 +354,11 @@ def reconcile_agent(driver, agent, root=AGENTS_ROOT):
     finally:
         temporary.unlink(missing_ok=True)
         index_temporary.unlink(missing_ok=True)
-    # The packet and its startup projection are now durable. Clear only the
-    # exact inbox snapshot whose episodes are all present in the graph.
-    clear_irfs(agent, root, {row["episode_id"] for row in rows})
+    # Packet files are durable. Archive/remove only sources whose complete
+    # validated episode content is now present in the graph.
+    ingested = _confirmed_digests(rows)
+    archive_outbox(agent, root, ingested)
+    clear_irfs(agent, root, ingested)
     return data
 
 
