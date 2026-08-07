@@ -1,53 +1,15 @@
-{
-  "method": "chronological non-overlapping evaluation folds; warm-up is inside each fold",
-  "folds": [
-    {
-      "start": "2016-07-28",
-      "end": "2019-11-26",
-      "metrics": {
-        "start_value": 1.0,
-        "end_value": 0.8909114381041686,
-        "total_return": -0.10908856189583138,
-        "annualized_return": -0.03405953369785775,
-        "annualized_volatility": 0.12390259199588691,
-        "max_drawdown": -0.2909847029804731,
-        "trades": 8007,
-        "turnover": 156.4119870523818,
-        "cash_end": -0.00011757490351340695,
-        "position_limit": 0.2
-      }
-    },
-    {
-      "start": "2019-11-27",
-      "end": "2023-03-30",
-      "metrics": {
-        "start_value": 1.0,
-        "end_value": 1.2542133277190108,
-        "total_return": 0.25421332771901084,
-        "annualized_return": 0.07031453547265998,
-        "annualized_volatility": 0.12251750304288275,
-        "max_drawdown": -0.2053942155544498,
-        "trades": 6495,
-        "turnover": 141.85227872541253,
-        "cash_end": -0.00041499731266364526,
-        "position_limit": 0.2
-      }
-    },
-    {
-      "start": "2023-03-31",
-      "end": "2026-08-07",
-      "metrics": {
-        "start_value": 1.0,
-        "end_value": 1.1141935238890754,
-        "total_return": 0.11419352388907544,
-        "annualized_return": 0.03293129900031122,
-        "annualized_volatility": 0.12752862738742005,
-        "max_drawdown": -0.23043991003119757,
-        "trades": 7794,
-        "turnover": 160.97842700850984,
-        "cash_end": -0.00018618762484923744,
-        "position_limit": 0.2
-      }
+[
+  {
+    "train_end": "2020-01-01",
+    "test_start": "2020-01-01",
+    "test_metrics": {
+      "start": 1000000.0,
+      "end": 1368292.7292812658,
+      "total_return": 0.36829272928126566,
+      "cagr": 0.06242097981815675,
+      "vol_annualized": 0.06861811426100234,
+      "max_drawdown": -0.13241085537554997,
+      "observations": 1305
     }
-  ]
-}
+  }
+]

@@ -49,26 +49,35 @@ inp=sys.argv[1]; tokens=0; cost=0.0
 for line in open(inp, errors='replace'):
     try: obj=json.loads(line)
     except Exception: continue
-    def walk(x):
-        global tokens,cost
-        if isinstance(x,dict):
-            u=x.get('usage')
-            if isinstance(u,dict):
-                for k in ('input','output','cacheRead','cacheWrite','inputTokens','outputTokens','cacheReadTokens','cacheWriteTokens'):
-                    if isinstance(u.get(k),(int,float)): globals()['tokens'] += u[k]
-                c=u.get('cost')
-                if isinstance(c,(int,float)): globals()['cost'] += c
-                elif isinstance(c,dict):
-                    globals()['cost'] += sum(float(v) for v in c.values() if isinstance(v,(int,float)))
-            for v in x.values(): walk(v)
-        elif isinstance(x,list):
-            for v in x: walk(v)
-    walk(obj)
-print(f'{int(tokens)} tokens / ${cost:.4f}')
+    if obj.get('type') != 'message_end': continue
+    u=(obj.get('message') or {}).get('usage') or {}
+    tokens += int(u.get('totalTokens', u.get('input',0)+u.get('output',0)+u.get('cacheRead',0)+u.get('cacheWrite',0)) or 0)
+    c=u.get('cost') or {}
+    cost += float(c.get('total',0) if isinstance(c,dict) else c or 0)
+print(f'{tokens} tokens / ${cost:.4f}')
 PY
 }
 
-for i in $(seq 1 "$ITERATIONS"); do
+START_ITERATION="${START_ITERATION:-1}"
+clear_iteration_workspace() {
+  # Preserve .pi, the IRFS inbox, and the reconciled operational packet so the
+  # next isolated agent starts with a clean task workspace but retains memory.
+  for attempt in $(seq 1 30); do
+    if python3 - "$WORKSPACE/expertise/irfs/IRFS.json" <<'PY'
+import json,sys
+try:
+    d=json.load(open(sys.argv[1]))
+    raise SystemExit(0 if not d.get('episodes') else 1)
+except (FileNotFoundError, json.JSONDecodeError):
+    raise SystemExit(0)
+PY
+    then break; fi
+    sleep 2
+  done
+  find "$WORKSPACE" -mindepth 1 -maxdepth 1 ! -name .pi ! -name expertise -exec rm -rf {} +
+}
+
+for i in $(seq "$START_ITERATION" "$ITERATIONS"); do
   agent_json="$LOGDIR/iteration-${i}-agent.jsonl"
   agent_txt="$LOGDIR/iteration-${i}-agent.txt"
   reviewer_json="$LOGDIR/iteration-${i}-reviewer.jsonl"
@@ -76,16 +85,30 @@ for i in $(seq 1 "$ITERATIONS"); do
   printf '\n===== refinement iteration %s/%s =====\n' "$i" "$ITERATIONS"
   PI_MODE=json bash "$ROOT/scripts/research-agent.sh" "$AGENT" "Iteration $i of $ITERATIONS. $TASK" >"$agent_json" 2>&1 || true
   extract_json "$agent_json" "$agent_txt"
-  errors="$(grep -Eio 'operational error count[^0-9]*[0-9]+' "$agent_txt" | grep -Eo '[0-9]+' | tail -1 || true)"
+  errors="$(python3 - "$agent_txt" <<'PY'
+import re,sys
+s=open(sys.argv[1],errors='replace').read()[-12000:]
+ms=re.findall(r'(?im)^\s*[*_#`-]*(?:operational error count|operational errors?|exact error count)\s*:?\s*[*_`]*(\d+)',s)
+print(ms[-1] if ms else '')
+PY
+)"
   [[ -n "$errors" ]] || errors="unknown"
   (cd "$WORKSPACE" && pi --print --mode json --no-session --name "yfinance-reviewer" --no-extensions --no-context-files --no-skills \
     --append-system-prompt "$REVIEW_SYSTEM" \
     "Deterministically review iteration $i of the current workspace against the requested task below. Inspect the actual output, not the development process. $TASK End with exactly RATING: N/10." \
     >"$reviewer_json" 2>&1) || true
   extract_json "$reviewer_json" "$reviewer_txt"
-  rating="$(grep -Eio 'RATING:[[:space:]]*[0-9]+/10' "$reviewer_txt" | grep -Eo '[0-9]+' | tail -1 || true)"
+  rating="$(python3 - "$reviewer_txt" <<'PY'
+import re,sys
+s=open(sys.argv[1],errors='replace').read()
+ms=re.findall(r'RATING:\s*(\d+)\s*/\s*10',s,re.I)
+print(ms[-1] if ms else '')
+PY
+)"
   [[ -n "$rating" ]] || rating="unknown"
   tokens="$(usage_summary "$agent_json")"
   printf '| %s | %s | %s | %s/10 |\n' "$i" "$tokens" "$errors" "$rating" >> "$TABLE"
   printf 'iteration=%s token_cost=%s errors=%s rating=%s/10\n' "$i" "$tokens" "$errors" "$rating"
+  clear_iteration_workspace
+  printf 'iteration=%s workspace=cleared packet=preserved\n' "$i"
 done

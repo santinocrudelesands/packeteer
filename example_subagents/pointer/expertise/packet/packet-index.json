@@ -2,42 +2,10 @@
   "schema_version": 1,
   "subagent_name": "pointer",
   "memory_policy": "operational-only",
-  "procedures": [
-    {
-      "id": "ff70fd32f63629d3ac6a87cf490d29e9ca9dbab66ff0305dc189aec4daf00de1",
-      "name": "Public-surface fallback for rate-limited trend exploration",
-      "summary": "Continue a public-web trend investigation using first-party summary and live-trending surfaces when the detailed exploration endpoint is unavailable.",
-      "applies_when": [
-        "A detailed trend endpoint returns rate limiting or access denial",
-        "The task can be supported by public first-party trend summaries"
-      ],
-      "avoid_when": [
-        "The fallback surface does not expose the requested metric",
-        "Using inferred or fabricated values would be necessary"
-      ],
-      "episode_count": 1
-    },
-    {
-      "id": "1466328f1549e45eb22b7ebe7d195366fa4c24dce3fd640cc1fe77c357930427",
-      "name": "Separate blocked endpoints from rendered-source evidence",
-      "summary": "Preserve research integrity when a preferred data endpoint is rate-limited or unavailable.",
-      "applies_when": [
-        "A public data endpoint returns a rate limit or access error",
-        "A rendered public page still exposes inspectable values"
-      ],
-      "avoid_when": [
-        "The accessible page does not expose the requested metric",
-        "Filling missing values would require guessing or interpolation"
-      ],
-      "episode_count": 1
-    }
-  ],
+  "procedures": [],
   "sync": {
-    "last_observed_at": "2026-08-07T00:00:00.000000000+00:00",
-    "status": "reconciled",
-    "evidence_ids": [
-      "0e4d8bc5-89db-4a4a-a4f9-0f8c3bafc4c7",
-      "b1d8c2e2-0a5d-4f11-a640-2a1f4e7c8c3a"
-    ]
+    "last_observed_at": null,
+    "status": "unchanged",
+    "evidence_ids": []
   }
 }

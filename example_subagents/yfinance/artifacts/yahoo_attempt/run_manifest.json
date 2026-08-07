@@ -1,0 +1,28 @@
+{
+  "utc": "2026-08-07T21:24:42.306611+00:00",
+  "mode": "download",
+  "symbols": [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "AMZN",
+    "META",
+    "GOOGL",
+    "GOOG",
+    "BRK-B",
+    "AVGO",
+    "TSLA",
+    "LLY",
+    "WMT",
+    "JPM",
+    "V",
+    "XOM",
+    "UNH",
+    "MA",
+    "COST",
+    "ORCL",
+    "HD"
+  ],
+  "proxy_not_pit": true,
+  "version": "0.1.0"
+}

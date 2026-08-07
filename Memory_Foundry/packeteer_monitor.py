@@ -218,15 +218,22 @@ def packet_from_rows(agent, rows):
     }
 
 
-def clear_irfs(agent, root=AGENTS_ROOT):
-    """Reset the agent's write-only inbox after its packet is committed."""
+def clear_irfs(agent, root=AGENTS_ROOT, ingested_episode_ids=None):
+    """Reset the inbox only after every current episode is validated and ingested."""
     irfs = Path(root) / agent / "expertise" / "irfs" / "IRFS.json"
     try:
-        data = json.loads(irfs.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        from watcher import validate_irfs
+        data = validate_irfs(irfs, root)
+    except (OSError, json.JSONDecodeError, ValueError):
+        # Invalid snapshots belong to the agent for correction; never erase them.
         return False
-    if not isinstance(data, dict) or not data.get("episodes"):
+    episodes = data.get("episodes", [])
+    if not episodes:
         return False
+    if ingested_episode_ids is not None:
+        current_ids = {episode["episode_id"] for episode in episodes}
+        if not current_ids.issubset(set(ingested_episode_ids)):
+            return False
     empty = {
         "schema_version": data["schema_version"],
         "subagent_name": agent,
@@ -267,8 +274,9 @@ def reconcile_agent(driver, agent, root=AGENTS_ROOT):
     finally:
         temporary.unlink(missing_ok=True)
         index_temporary.unlink(missing_ok=True)
-    # The packet and its startup projection are now durable; IRFS is only a write-only inbox for the next cycle.
-    clear_irfs(agent, root)
+    # The packet and its startup projection are now durable. Clear only the
+    # exact inbox snapshot whose episodes are all present in the graph.
+    clear_irfs(agent, root, {row["episode_id"] for row in rows})
     return data
 
 

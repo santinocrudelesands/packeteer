@@ -1,25 +1,20 @@
-# Point-in-time top-20 backtest (Yahoo Finance)
+# PIT top-20 market-cap backtest (Yahoo Finance)
 
-**Status: research implementation; no investment advice.** This repository deliberately does **not** claim to reconstruct historical top-20 constituents. Yahoo Finance's public chart API exposes historical OHLC/adjusted close and split/dividend events for a supplied ticker, but does not expose a dated historical market-cap ranking or historical index constituent snapshots. `quoteSummary`/screener market-cap fields are current/latest and are not point-in-time. Therefore a current list cannot be relabeled as historical.
+This repository intentionally does **not** claim to reconstruct a historical top-20 universe. Yahoo Finance Chart API provides historical OHLCV, corporate actions, and current metadata, but does not provide a downloadable point-in-time daily market-cap ranking or historical index constituents. Yahoo's quoteSummary/`marketCap` is a current/fundamental field, not a dated historical constituent series. The Yahoo UI's historical pages do not supply a point-in-time membership archive. Therefore this project implements a fixed-symbol proxy and labels every output accordingly.
 
-## Reproducible workflow
+## Reproduce
+
+No third-party Python dependencies are required:
 
 ```bash
-python3 -m pt_top20.cli fetch --config config/proxy_universe.json --out data/raw
-python3 -m pt_top20.cli audit --raw data/raw --out artifacts/data_quality_audit.json
-python3 -m pt_top20.cli backtest --prices data/prices.csv --out artifacts
-python3 -m unittest discover -s tests -v
+python3 -m top20_backtest --demo --out artifacts
+# real attempt (Yahoo may rate-limit; raw responses are never silently treated as data):
+python3 -m top20_backtest --download --out artifacts --symbols config/proxy_universe.txt
+python3 -m pytest -q
 ```
 
-The fetch command uses Yahoo's chart endpoint, retries bounded 429/5xx responses, and records request metadata. It requests both `close` and `adjclose`, dividends, splits, and timestamps. The standard-library implementation avoids unavailable optional packages. The supplied universe is only a **proxy universe** and is intentionally not asserted to be the historical top 20. Populate `data/prices.csv` from successful downloads (the fetcher writes one CSV per symbol).
+The demo uses deterministic synthetic prices solely to validate mechanics. The real downloader uses Yahoo's chart endpoint and writes an audit; a failed/rate-limited request is an explicit unavailable-data result. Replace the proxy symbols with a reviewed, timestamped universe; do not use the generated proxy as historical constituents.
 
-Signals are computed using data through close `t`; an order created on `t` is filled at the first later trading session (`t+1` in the supplied session series), never at `t`. Moving averages are 25/100/250 trading observations. Equal-weight and inverse-volatility weighting, cash, position caps, turnover, commissions, slippage, dividends, splits, and observable missingness are supported by the backtest module. Walk-forward folds, bootstrap intervals, and sensitivity grids are produced when a data set is available.
+Outputs include `limitations.md`, `data_quality.json`, `trades.jsonl`, `equity.csv`, `metrics.json`, `drawdown.svg`, and `run_manifest.json`.
 
-### Limitations
-
-* No public Yahoo endpoint found in this workflow supplies historical market-cap values or dated constituent membership. Historical top-20 reconstruction is unavailable from Yahoo alone.
-* A fixed proxy list has ex-post selection/survivorship bias: every included symbol was selected because it is known/available today, while failed, acquired, delisted, or formerly large firms are absent. The **selection-exposure measure is 100% of proxy membership**; the performance impact cannot be numerically identified without historical membership and delisting-inclusive prices.
-* Yahoo chart history may be revised, corporate-action adjusted, timezone/session handling can differ, and delisted symbols may be unavailable. Missing downloads are retained in the audit, not silently imputed.
-* Results are not investment advice and are not a recommendation.
-
-See `artifacts/limitations_report.md` and `artifacts/data_quality_audit.json`.
+Method: adjusted close is used for total-return signal/backtest; raw close, dividends, and splits are separately retained/audited. Signals use data through close(t), and orders fill at the next available session's open, with cash, commissions, slippage, turnover, and a 10% per-name position cap. Equal-weight and inverse-volatility variants are included. This is research software, not investment advice.

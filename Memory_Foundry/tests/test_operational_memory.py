@@ -158,6 +158,21 @@ class ValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "closed operational"):
                 watcher.validate_irfs(irfs, root)
 
+    def test_reconciler_never_clears_invalid_or_uningested_irfs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            irfs, _ = make_agent(root, "agent-a", [EPISODE])
+            self.assertFalse(monitor.clear_irfs("agent-a", root, set()))
+            self.assertEqual(json.loads(irfs.read_text())["episodes"], [EPISODE])
+            self.assertTrue(monitor.clear_irfs("agent-a", root, {EPISODE["episode_id"]}))
+            self.assertEqual(json.loads(irfs.read_text())["episodes"], [])
+
+            invalid = copy.deepcopy(EPISODE)
+            invalid["procedure"] = "not a procedure object"
+            irfs.write_text(json.dumps({"schema_version": 2, "subagent_name": "agent-a", "episodes": [invalid]}))
+            self.assertFalse(monitor.clear_irfs("agent-a", root, {invalid["episode_id"]}))
+            self.assertEqual(json.loads(irfs.read_text())["episodes"][0]["procedure"], "not a procedure object")
+
 
 class GraphTests(unittest.TestCase):
     def test_schema_and_ingestion_are_idempotent(self):

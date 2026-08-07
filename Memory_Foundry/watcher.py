@@ -129,8 +129,9 @@ def validate_episode(episode):
         raise ValueError("invalid or non-operational procedure: " + procedure_policy())
     for field in OPERATIONAL_TEXT_FIELDS:
         value = _plain_string(episode[field], field, 500)
-        if URL_PATTERN.search(value) or FORBIDDEN_MEMORY_TERMS.search(value):
-            raise ValueError(f"financial-memory firewall rejected {field}")
+        match = URL_PATTERN.search(value) or FORBIDDEN_MEMORY_TERMS.search(value)
+        if match:
+            raise ValueError(f"financial-memory firewall rejected {field} (matched {match.group(0)!r})")
     if episode["error_encountered"].strip().lower() == "none" and episode["result"] == "failed":
         raise ValueError("failed episodes must describe the operational error encountered")
     return episode
@@ -147,7 +148,14 @@ def validate_irfs(path, root=AGENTS_ROOT):
         raise ValueError(f"subagent_name must match containing directory: {agent}")
     if not isinstance(data.get("episodes"), list):
         raise ValueError("episodes must be an array")
-    ids = [validate_episode(episode)["episode_id"] for episode in data["episodes"]]
+    ids = []
+    for index, episode in enumerate(data["episodes"]):
+        try:
+            ids.append(validate_episode(episode)["episode_id"])
+        except ValueError as error:
+            episode_id = episode.get("episode_id") if isinstance(episode, dict) else None
+            suffix = f" (episode {index}, {episode_id})" if episode_id else f" (episode {index})"
+            raise ValueError(f"{error}{suffix}") from error
     if len(ids) != len(set(ids)):
         raise ValueError("episode_id values must be unique within an IRFS")
     return data
@@ -446,14 +454,29 @@ class Watcher:
 
     def run(self):
         print(f"Watching {self.root}/*/expertise/irfs/IRFS.json with {self.worker_limit} ingestion worker(s); press Ctrl-C to stop", flush=True)
-        mtimes, active = {}, []
+        # Agents write the inbox through a mounted filesystem. A JSON document can
+        # therefore be observed between truncate and completion. Require the same
+        # size/mtime on two polls before reading it, and remember rejected stamps so
+        # one bad snapshot cannot flood stderr forever. A later write gets a new
+        # stamp and is still retried normally.
+        mtimes, stable_stamps, active = {}, {}, []
         with ThreadPoolExecutor(max_workers=self.worker_limit) as pool:
             while True:
                 for path in discover_irfs(self.root):
                     try:
                         stamp = (path.stat().st_mtime_ns, path.stat().st_size)
-                        if mtimes.get(path) != stamp:
+                        if stable_stamps.get(path) != stamp:
+                            stable_stamps[path] = stamp
+                            continue
+                        if mtimes.get(path) == stamp:
+                            continue
+                        try:
                             self.process(path)
+                        except Exception as error:
+                            print(f"IRFS rejected {path}: {error}", file=sys.stderr, flush=True)
+                        finally:
+                            # Rejections are terminal for this exact snapshot;
+                            # agents must write a corrected snapshot to retry.
                             mtimes[path] = stamp
                     except Exception as error:
                         print(f"IRFS rejected {path}: {error}", file=sys.stderr, flush=True)
