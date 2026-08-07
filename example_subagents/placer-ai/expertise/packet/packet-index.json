@@ -2,39 +2,5 @@
   "schema_version": 1,
   "subagent_name": "placer-ai",
   "memory_policy": "operational-only",
-  "procedures": [
-    {
-      "id": "e26eea3b96a3ab35258ec30fac0c027f76329b3751b33b886539884d7e09cbfe",
-      "name": "Dismiss blocking modal before card navigation",
-      "summary": "Ensure a visible content card receives the click rather than an obstructing dialog.",
-      "applies_when": [
-        "A page snapshot shows a modal or overlay above the target link"
-      ],
-      "avoid_when": [
-        "No overlay is present"
-      ],
-      "episode_count": 1
-    },
-    {
-      "id": "93949ce4bf4872e5d67794ba02b6393f007592825a397df9667e0abe1817f7bf",
-      "name": "Recover from blank-tab navigation failure",
-      "summary": "Restore browser control when a card activation leaves the page blank or breaks the execution context.",
-      "applies_when": [
-        "A navigation click results in about:blank or no snapshot content",
-        "Subsequent browser commands report a missing execution context"
-      ],
-      "avoid_when": [
-        "The destination page loads normally"
-      ],
-      "episode_count": 1
-    }
-  ],
-  "sync": {
-    "last_observed_at": "2026-06-15T00:00:00.000000000+00:00",
-    "status": "reconciled",
-    "evidence_ids": [
-      "7d7b6b3f-2b9a-4d1e-8d22-7bf205fe2c1d",
-      "d8f2f8c8-9d0f-4e79-9b1e-8db8b2e7a1c4"
-    ]
-  }
+  "procedures": []
 }

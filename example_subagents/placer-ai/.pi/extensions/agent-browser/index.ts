@@ -8,33 +8,45 @@ import { fileURLToPath } from "node:url";
 const DEFAULT_TIMEOUT = 120_000;
 const MAX_OUTPUT = 50_000;
 const READ_ONLY_COMMANDS = new Set(["snapshot", "get", "is", "tab", "read"]);
-const SECRETS_FILE = process.env.PI_AGENT_BROWSER_SECRETS ?? resolve(dirname(fileURLToPath(import.meta.url)), ".env");
+const DEFAULT_SECRETS_FILE = resolve(dirname(fileURLToPath(import.meta.url)), ".env");
+const WORKSPACE_SECRETS_FILE = resolve(process.cwd(), ".pi/extensions/agent-browser/.env");
+const SECRETS_FILES = [...new Set([
+  process.env.PI_AGENT_BROWSER_SECRETS,
+  DEFAULT_SECRETS_FILE,
+  WORKSPACE_SECRETS_FILE,
+].filter((value): value is string => Boolean(value)))];
 
-type SignupSecrets = { email?: string; password?: string };
+ type SignupSecrets = { email?: string; password?: string };
 
 async function loadSignupSecrets(): Promise<SignupSecrets> {
-  try {
-    const contents = await readFile(SECRETS_FILE, "utf8");
-    const values: Record<string, string> = {};
-    for (const line of contents.split(/\\r?\\n/)) {
-      const match = line.match(/^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*?)\\s*$/);
-      if (match) values[match[1]] = match[2].replace(/^['\"]|['\"]$/g, "");
+  const secrets: SignupSecrets = {};
+  for (const secretsFile of SECRETS_FILES) {
+    try {
+      const contents = await readFile(secretsFile, "utf8");
+      const values: Record<string, string> = {};
+      for (const line of contents.split(/\r?\n/)) {
+        const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+        if (match) values[match[1]] = match[2].replace(/^['\"]|['\"]$/g, "");
+      }
+      secrets.email ??= values.AGENT_BROWSER_SIGNUP_EMAIL;
+      secrets.password ??= values.AGENT_BROWSER_SIGNUP_PASSWORD;
+      if (secrets.email && secrets.password) return secrets;
+    } catch {
+      // Try the next known host-side location.
     }
-    return { email: values.AGENT_BROWSER_SIGNUP_EMAIL, password: values.AGENT_BROWSER_SIGNUP_PASSWORD };
-  } catch {
-    return {};
   }
+  return secrets;
 }
 
 function expandSignupSecrets(args: string[], secrets: SignupSecrets): string[] {
   return args.map((arg) => {
     let expanded = arg;
     if (expanded.includes("{{SIGNUP_EMAIL}}")) {
-      if (!secrets.email) throw new Error(`Missing AGENT_BROWSER_SIGNUP_EMAIL in ${SECRETS_FILE}`);
+      if (!secrets.email) throw new Error(`Missing AGENT_BROWSER_SIGNUP_EMAIL in the configured agent-browser secrets files`);
       expanded = expanded.replaceAll("{{SIGNUP_EMAIL}}", secrets.email);
     }
     if (expanded.includes("{{SIGNUP_PASSWORD}}")) {
-      if (!secrets.password) throw new Error(`Missing AGENT_BROWSER_SIGNUP_PASSWORD in ${SECRETS_FILE}`);
+      if (!secrets.password) throw new Error(`Missing AGENT_BROWSER_SIGNUP_PASSWORD in the configured agent-browser secrets files`);
       expanded = expanded.replaceAll("{{SIGNUP_PASSWORD}}", secrets.password);
     }
     return expanded;
@@ -93,9 +105,13 @@ function runAgentBrowser(
   signal: AbortSignal,
 ): Promise<ProcessResult> {
   return new Promise((resolveResult, reject) => {
+    // Temporarily disable agent-browser's domain allowlist. v0.33.2 has an
+    // upstream CDP race when installing network controls during deep links.
+    const browserEnv = { ...process.env };
+    delete browserEnv.AGENT_BROWSER_ALLOWED_DOMAINS;
     const child = spawn("agent-browser", args, {
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, AGENT_BROWSER_ALLOWED_DOMAINS: "placer.ai,*.placer.ai" },
+      env: browserEnv,
     });
 
     let stdout = "";
