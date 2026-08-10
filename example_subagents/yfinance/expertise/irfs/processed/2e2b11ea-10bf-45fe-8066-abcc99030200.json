@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "subagent_name": "yfinance",
+  "episode": {
+    "category": "verification",
+    "result": "mixed",
+    "procedure": {
+      "name": "Resolve documentation paths from observed files",
+      "definition": "Keeps validation focused on documentation and configuration paths that actually exist in the mounted workspace.",
+      "applies_when": [
+        "inspecting package documentation",
+        "following a path inferred from package metadata"
+      ],
+      "avoid_when": [
+        "the target path has already been confirmed by a directory listing or manifest entry"
+      ],
+      "steps": [
+        "Confirm the target path exists before reading it.",
+        "If absent, inspect the package manifest and adjacent source files.",
+        "State the missing file and continue with the verified local evidence."
+      ]
+    },
+    "action_taken": "Tried to read `.pi/extensions/gondolin/README.md` while inspecting declared validation tooling.",
+    "error_encountered": "The read tool returned ENOENT because `.pi/extensions/gondolin/README.md` does not exist.",
+    "lesson": "A package manifest or dependency listing does not establish that a README exists at the package root.",
+    "prevention": "Use an existence check or a constrained file listing before opening inferred documentation paths; fall back to the manifest and extension source when no root README is present.",
+    "episode_id": "2e2b11ea-10bf-45fe-8066-abcc99030200",
+    "recorded_at": "2026-08-10T12:51:02.644806+00:00"
+  }
+}

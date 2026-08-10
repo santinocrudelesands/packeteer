@@ -388,7 +388,9 @@ class RepositoryExamplesTests(unittest.TestCase):
         self.assertTrue(agents)
         self.assertEqual(agents, sorted(agents))
         for agent in agents:
-            watcher.validate_irfs(root / agent / "expertise" / "irfs" / "IRFS.json", root)
+            legacy_irfs = root / agent / "expertise" / "irfs" / "IRFS.json"
+            if legacy_irfs.exists():
+                watcher.validate_irfs(legacy_irfs, root)
             packet = root / agent / "expertise" / "packet" / "packet.json"
             monitor.validate_packet(packet, agent)
             monitor.validate_packet_index(packet.parent / "packet-index.json", agent)

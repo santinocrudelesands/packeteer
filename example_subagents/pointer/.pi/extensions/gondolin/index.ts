@@ -75,25 +75,12 @@ class WriteOnlyProvider extends VirtualProviderClass {
 		throw error;
 	}
 
-	private denyOtherWrite(path: string): never {
-		const error = new Error(`Only IRFS.json may be written: ${path}`) as NodeJS.ErrnoException;
-		error.code = "EACCES";
-		error.errno = ERRNO.EACCES;
-		throw error;
-	}
-
-	private isTarget(path: string): boolean {
-		return path.split("/").filter(Boolean).at(-1) === "IRFS.json";
-	}
-
 	async open(path: string, flags: string, mode?: number) {
-		if (/[r]/.test(flags) && !flags.includes("+")) return this.denyRead(path);
-		if (!this.isTarget(path)) return this.denyOtherWrite(path);
+		if (/[r+]/.test(flags)) return this.denyRead(path);
 		return this.backend.open(path, flags, mode);
 	}
 	openSync(path: string, flags: string, mode?: number) {
-		if (/[r]/.test(flags) && !flags.includes("+")) return this.denyRead(path);
-		if (!this.isTarget(path)) return this.denyOtherWrite(path);
+		if (/[r+]/.test(flags)) return this.denyRead(path);
 		return this.backend.openSync(path, flags, mode);
 	}
 	stat(path: string, options?: object) { return this.backend.stat(path, options); }
@@ -102,22 +89,16 @@ class WriteOnlyProvider extends VirtualProviderClass {
 	lstatSync(path: string, options?: object) { return this.backend.lstatSync(path, options); }
 	readdir(path: string, options?: object) { return this.backend.readdir(path, options); }
 	readdirSync(path: string, options?: object) { return this.backend.readdirSync(path, options); }
-	mkdir(path: string, options?: object) {
-		if (path === "/" || path === "") return undefined;
-		return this.denyOtherWrite(path);
-	}
-	mkdirSync(path: string, options?: object) {
-		if (path === "/" || path === "") return undefined;
-		return this.denyOtherWrite(path);
-	}
-	rmdir(path: string) { return this.denyOtherWrite(path); }
-	rmdirSync(path: string) { return this.denyOtherWrite(path); }
-	unlink(path: string) { return this.denyOtherWrite(path); }
-	unlinkSync(path: string) { return this.denyOtherWrite(path); }
-	rename(oldPath: string, newPath: string) { return this.denyOtherWrite(`${oldPath} -> ${newPath}`); }
-	renameSync(oldPath: string, newPath: string) { return this.denyOtherWrite(`${oldPath} -> ${newPath}`); }
-	link(existingPath: string, newPath: string) { return this.denyOtherWrite(`${existingPath} -> ${newPath}`); }
-	linkSync(existingPath: string, newPath: string) { return this.denyOtherWrite(`${existingPath} -> ${newPath}`); }
+	mkdir(path: string, options?: object) { return this.backend.mkdir(path, options); }
+	mkdirSync(path: string, options?: object) { return this.backend.mkdirSync(path, options); }
+	rmdir(path: string) { return this.backend.rmdir(path); }
+	rmdirSync(path: string) { return this.backend.rmdirSync(path); }
+	unlink(path: string) { return this.backend.unlink(path); }
+	unlinkSync(path: string) { return this.backend.unlinkSync(path); }
+	rename(oldPath: string, newPath: string) { return this.backend.rename(oldPath, newPath); }
+	renameSync(oldPath: string, newPath: string) { return this.backend.renameSync(oldPath, newPath); }
+	link(existingPath: string, newPath: string) { return this.backend.link(existingPath, newPath); }
+	linkSync(existingPath: string, newPath: string) { return this.backend.linkSync(existingPath, newPath); }
 	readlink(path: string, options?: object) { return this.backend.readlink(path, options); }
 	readlinkSync(path: string, options?: object) { return this.backend.readlinkSync(path, options); }
 	realpath(path: string, options?: object) { return this.backend.realpath(path, options); }

@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "subagent_name": "yfinance",
+  "episode": {
+    "category": "tooling",
+    "result": "mixed",
+    "procedure": {
+      "name": "Confirm tool availability before dependent checks",
+      "definition": "Avoids treating an unavailable command as a completed workspace status check.",
+      "applies_when": [
+        "planning source-control or command-line validation",
+        "entering a constrained runtime"
+      ],
+      "avoid_when": [
+        "the required executable has already been positively identified in the current runtime"
+      ],
+      "steps": [
+        "Probe the executable with `command -v`.",
+        "Record an unavailable command as a tooling limitation.",
+        "Use an available, scope-appropriate fallback and label its reduced coverage."
+      ]
+    },
+    "action_taken": "Attempted `git status --short` while inspecting workspace state.",
+    "error_encountered": "The runtime returned `/bin/bash: git: command not found`.",
+    "lesson": "Verify executable availability before relying on a source-control check in an isolated runtime.",
+    "prevention": "Run `command -v git` first; if absent, report that source-control status is unavailable and use filesystem and digest checks only for the needed validation scope.",
+    "episode_id": "b55d1aa7-fdac-4fa6-ab64-8b0f0d713fa6",
+    "recorded_at": "2026-08-10T12:51:02.639415+00:00"
+  }
+}

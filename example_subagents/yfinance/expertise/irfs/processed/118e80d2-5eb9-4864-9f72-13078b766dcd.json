@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "subagent_name": "yfinance",
+  "episode": {
+    "episode_id": "118e80d2-5eb9-4864-9f72-13078b766dcd",
+    "recorded_at": "2026-08-10T12:52:47.496169+00:00",
+    "category": "verification",
+    "result": "failed",
+    "procedure": {
+      "name": "Prune immutable event storage from inventories",
+      "definition": "Keeps diagnostic inventories from crossing write-only storage boundaries.",
+      "applies_when": [
+        "running recursive workspace inventories",
+        "checking a workspace that contains write-only event storage"
+      ],
+      "avoid_when": [
+        "the inventory is restricted to known safe paths and does not traverse event storage"
+      ],
+      "steps": [
+        "Identify write-only event directories before constructing the command.",
+        "Add pruning rules for every protected event directory.",
+        "Run the inventory only after confirming the exclusions."
+      ]
+    },
+    "action_taken": "Ran a broad workspace inventory that traversed expertise/irfs and displayed protected event-directory filenames.",
+    "error_encountered": "The initial recursive inventory did not prune expertise/irfs/outbox, processed, and rejected, crossing the write-only event-storage boundary.",
+    "lesson": "Recursive diagnostics must exclude all immutable event-storage directories before execution.",
+    "prevention": "Use explicit find pruning for expertise/irfs or limit inventories to approved non-IRFS paths before running them."
+  }
+}

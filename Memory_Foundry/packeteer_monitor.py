@@ -35,7 +35,7 @@ MATCH (a:Agent {slug: $agent_slug})-[:RECORDED]->(e:OperationalEpisode)
 WHERE e.group_id = $group_id
   AND e.agent_slug = $agent_slug
   AND p.allowed = true
-RETURN e.episode_id AS episode_id, e.content_digest AS content_digest,
+RETURN e.episode_id AS episode_id, e[$content_digest_property] AS content_digest,
        e.category AS category, e.result AS result,
        e.recorded_at AS recorded_at, e.action_taken AS action_taken,
        e.error_encountered AS error_encountered, e.lesson AS lesson,
@@ -337,7 +337,9 @@ def reconcile_agent(driver, agent, root=AGENTS_ROOT):
     group_id = GROUP_PREFIX + agent
     database = os.getenv("NEO4J_DATABASE", "neo4j")
     with driver.session(database=database) as session:
-        rows = session.run(PACKET_QUERY, agent_slug=agent, group_id=group_id).data()
+        rows = session.run(
+            PACKET_QUERY, agent_slug=agent, group_id=group_id, content_digest_property="content_digest"
+        ).data()
     packet = Path(root) / agent / "expertise" / "packet" / "packet.json"
     data = packet_from_rows(agent, rows)
     temporary = packet.with_suffix(".json.tmp")

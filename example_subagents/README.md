@@ -9,7 +9,7 @@ A valid research subagent directory must contain:
 - `.pi/skills/irfs/`
 - `expertise/irfs/outbox/` (write-only committed event files)
 - `expertise/irfs/processed/` and `rejected/` (host-owned archives and rejection reports)
-- `expertise/irfs/IRFS.json` (legacy migration inbox; host-owned)
+- optional `expertise/irfs/IRFS.json` (legacy migration inbox when migrating older workspaces)
 - `expertise/packet/packet.json` (read-only complete operational memory)
 - `expertise/packet/packet-index.json` (read-only compact startup summary)
 

@@ -4,101 +4,80 @@
   "memory_policy": "operational-only",
   "procedures": [
     {
-      "id": "be1bd8a2f52b648ff5fac96545b550038a7e22d4c27772c0cef307f213a077cb",
-      "name": "check dependency availability",
-      "summary": "Establish package-manager availability before installation",
+      "id": "19f2f4a3124b1425510c2ab44f7a651dbd2e676fcce85d02f750c0060e56545e",
+      "name": "Confirm tool availability before dependent checks",
+      "summary": "Avoids treating an unavailable command as a completed workspace status check.",
       "applies_when": [
-        "Adding runtime dependencies"
+        "planning source-control or command-line validation",
+        "entering a constrained runtime"
       ],
       "avoid_when": [
-        "Blindly issuing package install commands"
+        "the required executable has already been positively identified in the current runtime"
       ],
       "episode_count": 1
     },
     {
-      "id": "d2047f0ead0fc0e0886c5ceb04eb91a24bee1e674651b2741472e2efae47ec62",
-      "name": "compile entrypoints",
-      "summary": "Check module syntax before execution",
+      "id": "22471d318327e868a00a359e45776d8426d943c2e7c05492ff1d2dc4f2cb7779",
+      "name": "Probe executables before dependent validation",
+      "summary": "Avoids aborting a validation sequence by invoking an unavailable command before checking it.",
       "applies_when": [
-        "Editing a command-line entrypoint"
+        "building command-line validation scripts",
+        "working in constrained runtimes"
       ],
       "avoid_when": [
-        "Running a changed file without compilation or smoke test"
+        "the executable was positively confirmed earlier in the same unchanged runtime"
       ],
       "episode_count": 1
     },
     {
-      "id": "4d4f0dd16ebe4c41dbf30a509c676177388ac8e0c56ee6cad98c81f1c7537c6b",
-      "name": "rate-limit source probe",
-      "summary": "Test remote data access conservatively",
+      "id": "a199f9402a2874a02a7ac1d11f3dde231bdeabe982e06ce133efbd31207b6314",
+      "name": "Protect write-only event storage",
+      "summary": "Prevents inspection of immutable event storage while allowing a new event to be committed safely.",
       "applies_when": [
-        "Starting a remote data acquisition"
+        "working near a write-only event directory",
+        "performing workspace inventory"
       ],
       "avoid_when": [
-        "Launching a large request batch without a probe"
+        "an authorized host process requires event-content inspection"
       ],
       "episode_count": 1
     },
     {
-      "id": "c7673bfbf93a8fac7316dc870ffa9eeb2a9a3dfb9ff090aa3d9c376a21a7c7d8",
-      "name": "respect write-only memory",
-      "summary": "Avoid reading write-only operational memory",
+      "id": "dcaf055b3b5367dd922565d3d6c53d8d704c5090fdd52d773c325783dc225d98",
+      "name": "Prune immutable event storage from inventories",
+      "summary": "Keeps diagnostic inventories from crossing write-only storage boundaries.",
       "applies_when": [
-        "At session startup and shutdown"
+        "running recursive workspace inventories",
+        "checking a workspace that contains write-only event storage"
       ],
       "avoid_when": [
-        "Never inspect write-only inboxes"
+        "the inventory is restricted to known safe paths and does not traverse event storage"
       ],
       "episode_count": 1
     },
     {
-      "id": "3207f4f34ee2c0ad9b1eb99ae1dcaad46c301a137f9cb907f4c496ca1e329833",
-      "name": "run tests after implementation",
-      "summary": "Catch broken logic before reporting outputs",
+      "id": "9af80be3a54ace1b68c034c24e9313306f74b1f12d15800da0fe4e75fbff711b",
+      "name": "Resolve documentation paths from observed files",
+      "summary": "Keeps validation focused on documentation and configuration paths that actually exist in the mounted workspace.",
       "applies_when": [
-        "After writing computational modules"
+        "inspecting package documentation",
+        "following a path inferred from package metadata"
       ],
       "avoid_when": [
-        "Treating generated code as verified"
-      ],
-      "episode_count": 1
-    },
-    {
-      "id": "2a8cb166eede91214a3da72070469ff6705b2a5454e2e87c9ebe0ac5f83795f2",
-      "name": "validate tool arguments",
-      "summary": "Ensure each tool receives its declared schema",
-      "applies_when": [
-        "Creating directories or files through tools"
-      ],
-      "avoid_when": [
-        "Passing shell commands to file-writing tools"
-      ],
-      "episode_count": 1
-    },
-    {
-      "id": "c7907da2c449080d249818b4bbb15219b7e7aa77d02b412451b5669735daba01",
-      "name": "verify executable environment",
-      "summary": "Confirm tools can execute before installation",
-      "applies_when": [
-        "Creating an isolated environment"
-      ],
-      "avoid_when": [
-        "Assuming mounted directories permit execution"
+        "the target path has already been confirmed by a directory listing or manifest entry"
       ],
       "episode_count": 1
     }
   ],
   "sync": {
-    "last_observed_at": "2025-02-20T00:00:00.000000000+00:00",
+    "last_observed_at": "2026-08-10T12:52:47.519212000+00:00",
     "status": "reconciled",
     "evidence_ids": [
-      "7d6f1c2e-6b91-4a55-9f21-000000000001",
-      "7d6f1c2e-6b91-4a55-9f21-000000000002",
-      "7d6f1c2e-6b91-4a55-9f21-000000000003",
-      "7d6f1c2e-6b91-4a55-9f21-000000000004",
-      "7d6f1c2e-6b91-4a55-9f21-000000000005",
-      "7d6f1c2e-6b91-4a55-9f21-000000000006",
-      "7d6f1c2e-6b91-4a55-9f21-000000000007"
+      "118e80d2-5eb9-4864-9f72-13078b766dcd",
+      "2e2b11ea-10bf-45fe-8066-abcc99030200",
+      "b55d1aa7-fdac-4fa6-ab64-8b0f0d713fa6",
+      "c5e544ca-9c32-4771-a37c-07f3d064b0d5",
+      "f6e883d7-7327-4cdb-b4c8-c716a8d559b6"
     ]
   }
 }

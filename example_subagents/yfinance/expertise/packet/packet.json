@@ -4,212 +4,160 @@
   "memory_policy": "operational-only",
   "procedures": [
     {
-      "id": "be1bd8a2f52b648ff5fac96545b550038a7e22d4c27772c0cef307f213a077cb",
-      "name": "check dependency availability",
-      "definition": "Establish package-manager availability before installation",
+      "id": "19f2f4a3124b1425510c2ab44f7a651dbd2e676fcce85d02f750c0060e56545e",
+      "name": "Confirm tool availability before dependent checks",
+      "definition": "Avoids treating an unavailable command as a completed workspace status check.",
       "applies_when": [
-        "Adding runtime dependencies"
+        "planning source-control or command-line validation",
+        "entering a constrained runtime"
       ],
       "avoid_when": [
-        "Blindly issuing package install commands"
+        "the required executable has already been positively identified in the current runtime"
       ],
       "steps": [
-        "Check interpreter version",
-        "Check pip/module availability",
-        "Implement a dependency-free fallback if absent"
+        "Probe the executable with `command -v`.",
+        "Record an unavailable command as a tooling limitation.",
+        "Use an available, scope-appropriate fallback and label its reduced coverage."
       ],
       "episodes": [
         {
-          "episode_id": "7d6f1c2e-6b91-4a55-9f21-000000000003",
-          "recorded_at": "2025-02-20T00:00:00.000000000+00:00",
+          "episode_id": "b55d1aa7-fdac-4fa6-ab64-8b0f0d713fa6",
+          "recorded_at": "2026-08-10T12:51:02.639415000+00:00",
           "category": "tooling",
-          "result": "failed",
-          "action_taken": "Attempted user installation with python3 -m pip.",
-          "error_encountered": "The system Python reported No module named pip.",
-          "lesson": "The runtime may intentionally omit pip and third-party packages.",
-          "prevention": "Probe for pip first and keep the implementation runnable with the standard library."
+          "result": "mixed",
+          "action_taken": "Attempted `git status --short` while inspecting workspace state.",
+          "error_encountered": "The runtime returned `/bin/bash: git: command not found`.",
+          "lesson": "Verify executable availability before relying on a source-control check in an isolated runtime.",
+          "prevention": "Run `command -v git` first; if absent, report that source-control status is unavailable and use filesystem and digest checks only for the needed validation scope."
         }
       ]
     },
     {
-      "id": "d2047f0ead0fc0e0886c5ceb04eb91a24bee1e674651b2741472e2efae47ec62",
-      "name": "compile entrypoints",
-      "definition": "Check module syntax before execution",
+      "id": "22471d318327e868a00a359e45776d8426d943c2e7c05492ff1d2dc4f2cb7779",
+      "name": "Probe executables before dependent validation",
+      "definition": "Avoids aborting a validation sequence by invoking an unavailable command before checking it.",
       "applies_when": [
-        "Editing a command-line entrypoint"
+        "building command-line validation scripts",
+        "working in constrained runtimes"
       ],
       "avoid_when": [
-        "Running a changed file without compilation or smoke test"
+        "the executable was positively confirmed earlier in the same unchanged runtime"
       ],
       "steps": [
-        "Compile or import the module",
-        "Fix control-flow syntax",
-        "Run a clean invocation"
+        "Probe each required executable with command -v.",
+        "Branch around unavailable tools and report the coverage limitation.",
+        "Run dependent checks only after the probe succeeds."
       ],
       "episodes": [
         {
-          "episode_id": "7d6f1c2e-6b91-4a55-9f21-000000000007",
-          "recorded_at": "2025-02-20T00:00:00.000000000+00:00",
-          "category": "error-recovery",
-          "result": "failed",
-          "action_taken": "Ran the demo entrypoint after editing conditional setup.",
-          "error_encountered": "Python raised SyntaxError because elif followed an else branch.",
-          "lesson": "Small inline conditional edits can invalidate control-flow structure.",
-          "prevention": "Compile/import entrypoints and use a clean smoke invocation after control-flow edits."
-        }
-      ]
-    },
-    {
-      "id": "4d4f0dd16ebe4c41dbf30a509c676177388ac8e0c56ee6cad98c81f1c7537c6b",
-      "name": "rate-limit source probe",
-      "definition": "Test remote data access conservatively",
-      "applies_when": [
-        "Starting a remote data acquisition"
-      ],
-      "avoid_when": [
-        "Launching a large request batch without a probe"
-      ],
-      "steps": [
-        "Issue one bounded request",
-        "Record HTTP failures",
-        "Provide an explicit unavailable-data path"
-      ],
-      "episodes": [
-        {
-          "episode_id": "7d6f1c2e-6b91-4a55-9f21-000000000004",
-          "recorded_at": "2025-02-20T00:00:00.000000000+00:00",
-          "category": "source-selection",
-          "result": "failed",
-          "action_taken": "Probed Yahoo Finance Chart API with curl.",
-          "error_encountered": "Yahoo returned HTTP 429 Too Many Requests.",
-          "lesson": "Yahoo access can be rate-limited and must not be assumed available.",
-          "prevention": "Use bounded requests, capture errors in the audit, and never convert failed responses into data."
-        }
-      ]
-    },
-    {
-      "id": "c7673bfbf93a8fac7316dc870ffa9eeb2a9a3dfb9ff090aa3d9c376a21a7c7d8",
-      "name": "respect write-only memory",
-      "definition": "Avoid reading write-only operational memory",
-      "applies_when": [
-        "At session startup and shutdown"
-      ],
-      "avoid_when": [
-        "Never inspect write-only inboxes"
-      ],
-      "steps": [
-        "Use only the injected index at startup",
-        "Write validated JSON directly at shutdown"
-      ],
-      "episodes": [
-        {
-          "episode_id": "7d6f1c2e-6b91-4a55-9f21-000000000001",
-          "recorded_at": "2025-02-20T00:00:00.000000000+00:00",
+          "episode_id": "c5e544ca-9c32-4771-a37c-07f3d064b0d5",
+          "recorded_at": "2026-08-10T12:52:47.519212000+00:00",
           "category": "tooling",
-          "result": "failed",
-          "action_taken": "Attempted to read expertise/irfs/IRFS.json while inspecting workspace state.",
-          "error_encountered": "Permission denied reading the write-only IRFS file.",
-          "lesson": "IRFS must be treated as write-only and must not be read or inspected.",
-          "prevention": "Exclude IRFS.json from inspection commands and rely on the injected packet index."
+          "result": "mixed",
+          "action_taken": "Started a repository-status and tooling script with git status before its availability probe.",
+          "error_encountered": "The command failed with /bin/bash: git: command not found and exited before the planned tool inventory completed.",
+          "lesson": "An executable availability probe must precede every dependent command in a fail-fast validation script.",
+          "prevention": "Run command -v for each dependency first, then conditionally execute checks and use available scope-appropriate fallbacks."
         }
       ]
     },
     {
-      "id": "3207f4f34ee2c0ad9b1eb99ae1dcaad46c301a137f9cb907f4c496ca1e329833",
-      "name": "run tests after implementation",
-      "definition": "Catch broken logic before reporting outputs",
+      "id": "a199f9402a2874a02a7ac1d11f3dde231bdeabe982e06ce133efbd31207b6314",
+      "name": "Protect write-only event storage",
+      "definition": "Prevents inspection of immutable event storage while allowing a new event to be committed safely.",
       "applies_when": [
-        "After writing computational modules"
+        "working near a write-only event directory",
+        "performing workspace inventory"
       ],
       "avoid_when": [
-        "Treating generated code as verified"
+        "an authorized host process requires event-content inspection"
       ],
       "steps": [
-        "Run the test suite",
-        "Inspect traceback",
-        "Fix and rerun"
+        "Exclude the event directory from recursive inventory commands.",
+        "Use only metadata-free commit operations for a new event.",
+        "Verify only the final filename after atomic rename."
       ],
       "episodes": [
         {
-          "episode_id": "7d6f1c2e-6b91-4a55-9f21-000000000006",
-          "recorded_at": "2025-02-20T00:00:00.000000000+00:00",
+          "episode_id": "f6e883d7-7327-4cdb-b4c8-c716a8d559b6",
+          "recorded_at": "2026-08-10T12:51:02.625151000+00:00",
           "category": "verification",
           "result": "failed",
-          "action_taken": "Ran timing unit tests after the first implementation.",
-          "error_encountered": "Moving-average signal compared a number with None before all windows were available.",
-          "lesson": "Warm-up periods require an explicit all-windows availability guard.",
-          "prevention": "Test insufficient-history inputs and rerun tests after every repair."
+          "action_taken": "Ran a recursive workspace inventory command before applying the write-only exclusion.",
+          "error_encountered": "The command `find expertise -maxdepth 4 -type f -o -type d | sort` enumerated `expertise/irfs/outbox/.gitkeep`, violating the write-only boundary.",
+          "lesson": "Recursive diagnostics must explicitly prune write-only event directories before execution.",
+          "prevention": "Start inventories with an exclusion for `expertise/irfs/outbox`, `processed`, and `rejected`, then use only the prescribed atomic commit sequence for a new event."
         }
       ]
     },
     {
-      "id": "2a8cb166eede91214a3da72070469ff6705b2a5454e2e87c9ebe0ac5f83795f2",
-      "name": "validate tool arguments",
-      "definition": "Ensure each tool receives its declared schema",
+      "id": "dcaf055b3b5367dd922565d3d6c53d8d704c5090fdd52d773c325783dc225d98",
+      "name": "Prune immutable event storage from inventories",
+      "definition": "Keeps diagnostic inventories from crossing write-only storage boundaries.",
       "applies_when": [
-        "Creating directories or files through tools"
+        "running recursive workspace inventories",
+        "checking a workspace that contains write-only event storage"
       ],
       "avoid_when": [
-        "Passing shell commands to file-writing tools"
+        "the inventory is restricted to known safe paths and does not traverse event storage"
       ],
       "steps": [
-        "Match tool name to operation",
-        "Provide all required fields",
-        "Use shell execution only for shell commands"
+        "Identify write-only event directories before constructing the command.",
+        "Add pruning rules for every protected event directory.",
+        "Run the inventory only after confirming the exclusions."
       ],
       "episodes": [
         {
-          "episode_id": "7d6f1c2e-6b91-4a55-9f21-000000000005",
-          "recorded_at": "2025-02-20T00:00:00.000000000+00:00",
-          "category": "tooling",
+          "episode_id": "118e80d2-5eb9-4864-9f72-13078b766dcd",
+          "recorded_at": "2026-08-10T12:52:47.496169000+00:00",
+          "category": "verification",
           "result": "failed",
-          "action_taken": "Sent a mkdir shell command to the file-writing tool.",
-          "error_encountered": "Tool validation rejected the request because path and content were missing.",
-          "lesson": "Tool wrappers enforce schemas and do not infer operation from command text.",
-          "prevention": "Use bash for shell commands and validate required parameters before invocation."
+          "action_taken": "Ran a broad workspace inventory that traversed expertise/irfs and displayed protected event-directory filenames.",
+          "error_encountered": "The initial recursive inventory did not prune expertise/irfs/outbox, processed, and rejected, crossing the write-only event-storage boundary.",
+          "lesson": "Recursive diagnostics must exclude all immutable event-storage directories before execution.",
+          "prevention": "Use explicit find pruning for expertise/irfs or limit inventories to approved non-IRFS paths before running them."
         }
       ]
     },
     {
-      "id": "c7907da2c449080d249818b4bbb15219b7e7aa77d02b412451b5669735daba01",
-      "name": "verify executable environment",
-      "definition": "Confirm tools can execute before installation",
+      "id": "9af80be3a54ace1b68c034c24e9313306f74b1f12d15800da0fe4e75fbff711b",
+      "name": "Resolve documentation paths from observed files",
+      "definition": "Keeps validation focused on documentation and configuration paths that actually exist in the mounted workspace.",
       "applies_when": [
-        "Creating an isolated environment"
+        "inspecting package documentation",
+        "following a path inferred from package metadata"
       ],
       "avoid_when": [
-        "Assuming mounted directories permit execution"
+        "the target path has already been confirmed by a directory listing or manifest entry"
       ],
       "steps": [
-        "Inspect permissions",
-        "Check interpreter and package manager availability",
-        "Choose a writable executable location"
+        "Confirm the target path exists before reading it.",
+        "If absent, inspect the package manifest and adjacent source files.",
+        "State the missing file and continue with the verified local evidence."
       ],
       "episodes": [
         {
-          "episode_id": "7d6f1c2e-6b91-4a55-9f21-000000000002",
-          "recorded_at": "2025-02-20T00:00:00.000000000+00:00",
-          "category": "tooling",
-          "result": "failed",
-          "action_taken": "Created a virtual environment and invoked its pip executable.",
-          "error_encountered": "Permission denied executing .venv/bin/pip on the mounted workspace.",
-          "lesson": "Mounted workspace permissions can prevent execution of newly created environment binaries.",
-          "prevention": "Check executable bits and interpreter policy before relying on a local virtualenv."
+          "episode_id": "2e2b11ea-10bf-45fe-8066-abcc99030200",
+          "recorded_at": "2026-08-10T12:51:02.644806000+00:00",
+          "category": "verification",
+          "result": "mixed",
+          "action_taken": "Tried to read `.pi/extensions/gondolin/README.md` while inspecting declared validation tooling.",
+          "error_encountered": "The read tool returned ENOENT because `.pi/extensions/gondolin/README.md` does not exist.",
+          "lesson": "A package manifest or dependency listing does not establish that a README exists at the package root.",
+          "prevention": "Use an existence check or a constrained file listing before opening inferred documentation paths; fall back to the manifest and extension source when no root README is present."
         }
       ]
     }
   ],
   "sync": {
-    "last_observed_at": "2025-02-20T00:00:00.000000000+00:00",
+    "last_observed_at": "2026-08-10T12:52:47.519212000+00:00",
     "status": "reconciled",
     "evidence_ids": [
-      "7d6f1c2e-6b91-4a55-9f21-000000000001",
-      "7d6f1c2e-6b91-4a55-9f21-000000000002",
-      "7d6f1c2e-6b91-4a55-9f21-000000000003",
-      "7d6f1c2e-6b91-4a55-9f21-000000000004",
-      "7d6f1c2e-6b91-4a55-9f21-000000000005",
-      "7d6f1c2e-6b91-4a55-9f21-000000000006",
-      "7d6f1c2e-6b91-4a55-9f21-000000000007"
+      "118e80d2-5eb9-4864-9f72-13078b766dcd",
+      "2e2b11ea-10bf-45fe-8066-abcc99030200",
+      "b55d1aa7-fdac-4fa6-ab64-8b0f0d713fa6",
+      "c5e544ca-9c32-4771-a37c-07f3d064b0d5",
+      "f6e883d7-7327-4cdb-b4c8-c716a8d559b6"
     ]
   }
 }
