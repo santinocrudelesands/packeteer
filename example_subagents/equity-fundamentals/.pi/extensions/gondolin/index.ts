@@ -51,6 +51,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 
 const GUEST_WORKSPACE = "/workspace";
+const GUEST_OUTPUT = "/output";
 const DEFAULT_GREP_LIMIT = 100;
 const IRFS_GUEST_PATH = `${GUEST_WORKSPACE}/expertise/irfs`;
 const PACKET_GUEST_PATH = `${GUEST_WORKSPACE}/expertise/packet`;
@@ -437,6 +438,7 @@ export default function (pi: ExtensionAPI) {
 	const localGrep = createGrepTool(localCwd);
 	const localFind = createFindTool(localCwd);
 	const localLs = createLsTool(localCwd);
+	const outputDir = path.resolve(localCwd, "..", "..", "database", path.basename(localCwd));
 
 	let vm: VM | undefined;
 	let vmStarting: Promise<VM> | undefined;
@@ -449,6 +451,7 @@ export default function (pi: ExtensionAPI) {
 			vfs: {
 				mounts: {
 					[GUEST_WORKSPACE]: new RealFSProvider(localCwd),
+					[GUEST_OUTPUT]: new RealFSProvider(outputDir),
 					[IRFS_GUEST_PATH]: new WriteOnlyProvider(
 						new RealFSProvider(path.join(localCwd, "expertise", "irfs")),
 					),

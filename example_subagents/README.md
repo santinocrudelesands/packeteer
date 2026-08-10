@@ -1,6 +1,6 @@
 # Example financial research subagents
 
-Each subdirectory is a self-contained Gondolin workspace containing only `.pi/` and `expertise/`. Add or remove subagent directories freely; the watcher, reconciler, and launcher discover them from the filesystem.
+Each subdirectory is a self-contained Gondolin workspace containing only `.pi/` and `expertise/`. Add or remove subagent directories freely; the watcher, reconciler, and launcher discover them from the filesystem. Each workspace has a matching `database/<agent-name>/` directory, mounted in its VM as writable `/output`; agents use it only when a user explicitly requests output files.
 
 A valid research subagent directory must contain:
 
@@ -15,7 +15,7 @@ A valid research subagent directory must contain:
 
 The `subagent_name` in all JSON files must match the directory name. Financial research is ephemeral; only subject-independent operational process lessons may be written to the outbox or operational-only packet. Each episode is wrapped as one schema-version-2 event, written to a hidden `.json.tmp` file, flushed, atomically renamed to `outbox/<episode_id>.json`, and committed by fsyncing the outbox directory; only that final name is ready. Agents never modify committed files. The host validates events independently, leaves invalid sources in place with JSON reports under `rejected/`, and moves only graph-confirmed events to `processed/`.
 
-The local `packet-index` Pi extension loads `packet-index.json` during session startup and appends it to the agent system prompt; the subagent can read `packet.json` for detailed guidance when needed. The Gondolin workspace mounts IRFS as write-only and packet as read-only; the host watcher and reconciler own all reads and packet rewrites. Existing `IRFS.json` files need no manual conversion: valid legacy entries are independently queued and only confirmed entries are removed, while invalid or unprocessed entries remain.
+The local `packet-index` Pi extension loads `packet-index.json` during session startup and appends it to the agent system prompt; the subagent can read `packet.json` for detailed guidance when needed. The Gondolin workspace mounts IRFS as write-only, packet as read-only, and only that agent's dedicated `database/<agent-name>/` folder as writable `/output`; the host watcher and reconciler own all reads and packet rewrites. Existing `IRFS.json` files need no manual conversion: valid legacy entries are independently queued and only confirmed entries are removed, while invalid or unprocessed entries remain.
 
 Launch one from the repository root:
 
