@@ -105,13 +105,9 @@ function runAgentBrowser(
   signal: AbortSignal,
 ): Promise<ProcessResult> {
   return new Promise((resolveResult, reject) => {
-    // Temporarily disable agent-browser's domain allowlist. v0.33.2 has an
-    // upstream CDP race when installing network controls during deep links.
-    const browserEnv = { ...process.env };
-    delete browserEnv.AGENT_BROWSER_ALLOWED_DOMAINS;
     const child = spawn("agent-browser", args, {
       stdio: ["ignore", "pipe", "pipe"],
-      env: browserEnv,
+      env: process.env,
     });
 
     let stdout = "";

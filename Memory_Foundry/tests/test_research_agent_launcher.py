@@ -24,7 +24,7 @@ class ResearchAgentLauncherTests(unittest.TestCase):
             (tools / "pi").write_text("""#!/usr/bin/env bash
 set -eu
 if printf '%s\n' "$@" | grep -qx 'yfinance-mirror'; then
-  printf '%s\n' '{"score":25,"result":"fail","summary":"Requested analysis is incomplete.","criteria":[],"irfs_feedback":{"error_encountered":"Did not complete the requested analysis.","lesson":"Check each requested analysis component before completion.","prevention":"Compare the promoted output with the requested components."}}'
+  printf '%s\n' '{"score":25,"result":"fail","summary":"Requested analysis is incomplete.","criteria":[{"criterion":"requested analysis","score":25,"max_score":100,"evidence":"analysis.txt"}],"irfs_feedback":{"error_encountered":"Did not complete the requested analysis.","lesson":"Check each requested analysis component before completion.","prevention":"Compare the promoted output with the requested components."}}'
   exit 0
 fi
 run_root=$(cd ../.. && pwd)

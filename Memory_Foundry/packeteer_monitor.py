@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Generate isolated packet.json files from deterministic operational memory."""
 
+import fcntl
 import hashlib
 import json
 import os
 import sys
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -350,6 +352,82 @@ def archive_outbox(agent, root, ingested):
     return archived
 
 
+def publish_packet_snapshot(directory, agent, data):
+    """Publish the packet pair through one atomically switched generation link."""
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    packet, index = directory / "packet.json", directory / "packet-index.json"
+    generations, current = directory / ".packet-generations", directory / ".current"
+    generations.mkdir(exist_ok=True)
+    with (directory / ".publish.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        # A new workspace has no old pair to preserve; install its first
+        # complete generation before exposing either stable name.
+        if not packet.exists() or not index.exists():
+            generation = generations / str(uuid.uuid4())
+            generation.mkdir()
+            (generation / "packet.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            (generation / "packet-index.json").write_text(
+                json.dumps(packet_index_from_packet(data), indent=2) + "\n", encoding="utf-8")
+            validate_packet(generation / "packet.json", agent)
+            validate_packet_index(generation / "packet-index.json", agent)
+            current_tmp = directory / f".current.{uuid.uuid4()}.tmp"
+            current_tmp.symlink_to(generation.relative_to(directory))
+            os.replace(current_tmp, current)
+            for path, target in ((packet, ".current/packet.json"), (index, ".current/packet-index.json")):
+                link = directory / f".{path.name}.{uuid.uuid4()}.tmp"
+                link.symlink_to(target)
+                os.replace(link, path)
+            return
+        # One-time migration keeps both old names on identical old bytes while
+        # each stable indirection symlink is installed.
+        expected_links = (os.readlink(packet) == ".current/packet.json" if packet.is_symlink() else False,
+                          os.readlink(index) == ".current/packet-index.json" if index.is_symlink() else False)
+        if expected_links != (True, True):
+            validate_packet(packet, agent)
+            validate_packet_index(index, agent)
+            migration = generations / f"migration-{uuid.uuid4()}"
+            migration.mkdir()
+            (migration / "packet.json").write_bytes(packet.read_bytes())
+            (migration / "packet-index.json").write_bytes(index.read_bytes())
+            current_tmp = directory / f".current.{uuid.uuid4()}.tmp"
+            current_tmp.symlink_to(migration.relative_to(directory))
+            os.replace(current_tmp, current)
+            for path, target in ((packet, ".current/packet.json"), (index, ".current/packet-index.json")):
+                link = directory / f".{path.name}.{uuid.uuid4()}.tmp"
+                link.symlink_to(target)
+                os.replace(link, path)
+        generation = generations / str(uuid.uuid4())
+        generation.mkdir()
+        (generation / "packet.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        index_data = packet_index_from_packet(data)
+        (generation / "packet-index.json").write_text(json.dumps(index_data, indent=2) + "\n", encoding="utf-8")
+        link = None
+        try:
+            validate_packet(generation / "packet.json", agent)
+            validate_packet_index(generation / "packet-index.json", agent)
+            if packet.read_bytes() == (generation / "packet.json").read_bytes():
+                import shutil
+                shutil.rmtree(generation)
+                return
+            link = directory / f".current.{uuid.uuid4()}.tmp"
+            link.symlink_to(generation.relative_to(directory))
+            os.replace(link, current)
+            # ponytail: retain old immutable generations so in-flight readers remain valid;
+            # add age-based pruning only if packet history causes measurable disk growth.
+            directory_fd = os.open(directory, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        except Exception:
+            import shutil
+            if link is not None:
+                link.unlink(missing_ok=True)
+            shutil.rmtree(generation, ignore_errors=True)
+            raise
+
+
 def reconcile_agent(driver, agent, root=AGENTS_ROOT):
     group_id = GROUP_PREFIX + agent
     database = os.getenv("NEO4J_DATABASE", "neo4j")
@@ -359,20 +437,7 @@ def reconcile_agent(driver, agent, root=AGENTS_ROOT):
         ).data()
     packet = Path(root) / agent / "expertise" / "packet" / "packet.json"
     data = packet_from_rows(agent, rows)
-    temporary = packet.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    index = packet.parent / "packet-index.json"
-    index_data = packet_index_from_packet(data)
-    index_temporary = index.with_suffix(".json.tmp")
-    index_temporary.write_text(json.dumps(index_data, indent=2) + "\n", encoding="utf-8")
-    try:
-        validate_packet(temporary, agent)
-        validate_packet_index(index_temporary, agent)
-        temporary.replace(packet)
-        index_temporary.replace(index)
-    finally:
-        temporary.unlink(missing_ok=True)
-        index_temporary.unlink(missing_ok=True)
+    publish_packet_snapshot(packet.parent, agent, data)
     # Packet files are durable. Archive/remove only sources whose complete
     # validated episode content is now present in the graph.
     ingested = _confirmed_digests(rows)

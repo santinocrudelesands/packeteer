@@ -43,10 +43,12 @@ WORKSPACE="$RUN_ROOT/example_subagents/$AGENT"
 STAGED_OUTPUT="$RUN_ROOT/database/$AGENT"
 PERSISTENT_OUTPUT="$ROOT/database/$AGENT/$RUN_ID"
 CANONICAL_OUTBOX="$TEMPLATE/expertise/irfs/outbox"
-[[ ! -e "$PERSISTENT_OUTPUT" ]] || {
+# mkdir is the reservation: only one concurrent launch can own this run ID.
+mkdir -p "$(dirname "$PERSISTENT_OUTPUT")"
+if ! mkdir "$PERSISTENT_OUTPUT"; then
   echo "Refusing to reuse existing run output: $PERSISTENT_OUTPUT" >&2
   exit 2
-}
+fi
 
 cleanup() {
   rm -rf "$RUN_ROOT"
@@ -103,23 +105,17 @@ while IFS= read -r -d '' event; do
     continue
   fi
   destination="$CANONICAL_OUTBOX/$filename"
-  if [[ -e "$destination" ]]; then
-    echo "Refusing to overwrite existing IRFS event: $destination" >&2
+  temporary="$(mktemp "$CANONICAL_OUTBOX/.${filename}.XXXXXXXX.tmp")"
+  if ! cp "$event" "$temporary" || ! ln "$temporary" "$destination"; then
+    echo "Refusing to overwrite or unable to hand off IRFS event: $destination" >&2
     handoff_failed=1
-    continue
   fi
-  temporary="$CANONICAL_OUTBOX/.${filename}.tmp"
-  cp "$event" "$temporary" && mv "$temporary" "$destination" || {
-    rm -f "$temporary"
-    echo "Could not hand off IRFS event: $filename" >&2
-    handoff_failed=1
-  }
+  rm -f "$temporary"
 done < "$IRFS_LIST"
 
 # Requested research deliverables are retained even when the agent reports a
 # failure, so partial output is available for review. Everything else remains
 # under RUN_ROOT and is deleted by the EXIT trap.
-mkdir -p "$PERSISTENT_OUTPUT"
 rsync -a "$STAGED_OUTPUT/" "$PERSISTENT_OUTPUT/"
 
 # The mirror is host-side and sees only this durable promoted directory. It is

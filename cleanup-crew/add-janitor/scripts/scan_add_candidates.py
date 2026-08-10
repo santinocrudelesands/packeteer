@@ -34,9 +34,13 @@ def main():
                 rows = [dict(row) for row in session.run(
                     """
                     MATCH (p:Procedure)
-                    WHERE p.allowed = true AND p.text IS NOT NULL AND trim(p.text) <> ''
+                    WHERE p.allowed = true AND p.name IS NOT NULL AND trim(p.name) <> ''
+                      AND p.definition IS NOT NULL AND trim(p.definition) <> ''
+                      AND size(p.applies_when) > 0 AND size(p.avoid_when) > 0 AND size(p.steps) > 0
                     OPTIONAL MATCH (e:OperationalEpisode)-[:OBSERVED_PROCEDURE]->(p)
-                    RETURN p.procedure_key AS procedure_key, p.text AS text,
+                    RETURN p.procedure_key AS procedure_key, p.name AS name,
+                           p.definition AS definition, p.applies_when AS applies_when,
+                           p.avoid_when AS avoid_when, p.steps AS steps,
                            collect(DISTINCT e.episode_id) AS source_episode_ids
                     ORDER BY p.procedure_key
                     """
@@ -53,7 +57,7 @@ def main():
 
     candidates = []
     for procedure in rows:
-        procedure_words = words(procedure["text"])
+        procedure_words = words(" ".join([procedure["name"], procedure["definition"], *procedure["steps"]]))
         for agent in agents:
             name = agent.get("name")
             capabilities = set(agent.get("tools", [])) | set(agent.get("skills", []))

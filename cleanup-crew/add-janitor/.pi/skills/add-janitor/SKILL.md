@@ -37,7 +37,7 @@ The Gondolin extension forwards only the four `NEO4J_*` variables into the VM; c
 
 1. Connect with `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, and optional `NEO4J_DATABASE`. Never print credentials.
 2. Load and validate `/reference/agent-capabilities.json`. Every listed agent must have a unique name and non-empty `tools` and `skills` arrays.
-3. Read allowed operational procedures and their existing episode/source IDs. Ignore disallowed, empty, financial, research-specific, or malformed procedures.
+3. Read complete rich operational procedures and their canonical SHA-256 identities and episode/source IDs. Ignore disallowed, empty, financial, research-specific, malformed, or non-canonical procedures.
 4. For each procedure, identify the concrete tool or workflow it governs. Compare that requirement with each agent's declared tools and skills. Propose a target only when (a) the procedure is specifically relevant to the capability, not merely textually or nominally similar, and (b) the target agent performs work that would benefit from the procedure. Shared-tool overlap is only a candidate-generation clue; it is never an approval criterion by itself.
 5. Write a reason for every proposed target that names the procedure's tool-specific behavior, the target capability, and the expected benefit. If the procedure is generic, does not actually concern the shared tool, or the benefit is speculative, do not add the target.
 6. Do not add a target when the procedure is already connected to that agent or when the procedure contains agent-specific facts or research conclusions.

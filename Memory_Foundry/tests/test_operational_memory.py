@@ -391,6 +391,30 @@ class GraphTests(unittest.TestCase):
             self.assertEqual(index_data["procedures"][0]["id"], data["procedures"][0]["id"])
             self.assertEqual(index_data["procedures"][0]["episode_count"], 2)
             self.assertEqual(monitor.validate_packet(packet, "agent-a")["schema_version"], 3)
+            self.assertTrue(packet.is_symlink())
+            self.assertEqual(packet.resolve().parent, index.resolve().parent)
+
+    def test_packet_pair_stays_on_old_generation_when_switch_fails(self):
+        graph = MemoryGraph()
+        watcher.write_episode(graph, "agent-a", EPISODE)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _, packet = make_agent(root, "agent-a")
+            monitor.reconcile_once(graph, root)
+            index = packet.parent / "packet-index.json"
+            old_targets = (packet.resolve(), index.resolve())
+            second = {**EPISODE, "episode_id": "123e4567-e89b-12d3-a456-426614174001"}
+            watcher.write_episode(graph, "agent-a", second)
+            real_replace = monitor.os.replace
+            def fail_switch(source, destination):
+                if Path(source).name.startswith(".current."):
+                    raise OSError("simulated interruption")
+                return real_replace(source, destination)
+            with mock.patch.object(monitor.os, "replace", side_effect=fail_switch), self.assertRaises(OSError):
+                monitor.reconcile_once(graph, root)
+            self.assertEqual((packet.resolve(), index.resolve()), old_targets)
+            monitor.validate_packet(packet, "agent-a")
+            monitor.validate_packet_index(index, "agent-a")
 
     def test_mirror_provenance_survives_graph_and_packet_reconciliation(self):
         graph = MemoryGraph()
@@ -414,6 +438,21 @@ class GraphTests(unittest.TestCase):
 
 
 class RepositoryExamplesTests(unittest.TestCase):
+    def test_pointer_browser_preserves_host_destination_policy(self):
+        source = (ROOT / "example_subagents/pointer/.pi/extensions/agent-browser/index.ts").read_text()
+        self.assertIn("env: process.env", source)
+        self.assertNotIn("delete browserEnv.AGENT_BROWSER_ALLOWED_DOMAINS", source)
+
+    def test_janitors_use_canonical_rich_procedure_identity(self):
+        import importlib.util
+        procedure = EPISODE["procedure"]
+        for relative in ("cleanup-crew/add-janitor/scripts/neo4j_common.py",
+                         "cleanup-crew/merge-janitor/scripts/neo4j_common.py"):
+            spec = importlib.util.spec_from_file_location("janitor_common", ROOT / relative)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            self.assertEqual(module.procedure_key(procedure), watcher.procedure_key(procedure))
+
     def test_examples_still_match_closed_operational_schemas(self):
         root = ROOT / "example_subagents"
         agents = monitor.known_agents(root)

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Shared Neo4j helpers for the Add Janitor scripts."""
 
+import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -30,3 +32,11 @@ def driver():
 
 def database():
     return os.getenv("NEO4J_DATABASE", "neo4j")
+
+
+def procedure_value(row):
+    return {key: row[key] for key in ("name", "definition", "applies_when", "avoid_when", "steps")}
+
+
+def procedure_key(procedure):
+    return hashlib.sha256(json.dumps(procedure, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

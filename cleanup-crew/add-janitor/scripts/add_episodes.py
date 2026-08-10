@@ -7,7 +7,7 @@ import sys
 import uuid
 from pathlib import Path
 
-from neo4j_common import database, driver
+from neo4j_common import database, driver, procedure_key, procedure_value
 
 NAMESPACE = uuid.UUID("8d4c7f9c-30d9-4d6c-a0e2-5a7e6cf80d5a")
 
@@ -48,6 +48,8 @@ def main():
                         MATCH (p:Procedure {procedure_key: $procedure_key})
                         OPTIONAL MATCH (e:OperationalEpisode {episode_id: $episode_id})
                         RETURN a.slug AS agent_slug, p.procedure_key AS procedure_key,
+                               p.name AS name, p.definition AS definition,
+                               p.applies_when AS applies_when, p.avoid_when AS avoid_when, p.steps AS steps,
                                p.allowed AS allowed, e.origin AS origin,
                                e.episode_id AS existing_episode_id
                         """, agent=connection["agent"], procedure_key=connection["procedure_key"], episode_id=synthetic_id
@@ -56,6 +58,8 @@ def main():
                         raise ValueError(f"agent or procedure not found: {connection['agent']} / {connection['procedure_key']}")
                     if row["allowed"] is not True:
                         raise ValueError(f"procedure is not allowed: {connection['procedure_key']}")
+                    if procedure_key(procedure_value(row)) != row["procedure_key"]:
+                        raise ValueError(f"procedure has non-canonical identity: {connection['procedure_key']}")
                     if row["existing_episode_id"] and row["origin"] != "add-janitor":
                         raise ValueError(f"episode ID collision with a natural episode: {synthetic_id}")
                     additions.append({
@@ -64,6 +68,7 @@ def main():
                         "episode_id": synthetic_id,
                         "source_episode_ids": connection["source_episode_ids"],
                         "reason": connection["reason"],
+                        "procedure": procedure_value(row),
                     })
                 if not args.apply:
                     json.dump({"mode": "dry-run", "additions": additions}, sys.stdout, indent=2)
@@ -73,16 +78,22 @@ def main():
                 tx = session.begin_transaction()
                 try:
                     for item in additions:
-                        tx.run(
+                        result = tx.run(
                             """
                             MATCH (a:Agent {slug: $agent})
                             MATCH (p:Procedure {procedure_key: $procedure_key})
+                            WHERE p.allowed = true AND p.name=$procedure_name
+                              AND p.definition=$procedure_definition AND p.applies_when=$procedure_applies_when
+                              AND p.avoid_when=$procedure_avoid_when AND p.steps=$procedure_steps
                             MERGE (e:OperationalEpisode {episode_id: $episode_id})
                             ON CREATE SET e.agent_slug = $agent,
                                           e.group_id = $group_id,
                                           e.category = 'coordination',
-                                          e.procedure = p.text,
                                           e.result = 'unknown',
+                                          e.action_taken = 'Connected an existing operational procedure to a compatible agent.',
+                                          e.error_encountered = '',
+                                          e.lesson = p.definition,
+                                          e.prevention = p.definition,
                                           e.recorded_at = datetime(),
                                           e.origin = 'add-janitor',
                                           e.source_procedure_key = p.procedure_key,
@@ -92,13 +103,17 @@ def main():
                                           e.connection_reason = $reason
                             WITH a, e, p
                             WHERE e.agent_slug = a.slug AND e.group_id = $group_id
-                              AND e.origin = 'add-janitor'
+                              AND e.origin = 'add-janitor' AND p.allowed = true
                             MERGE (a)-[:RECORDED]->(e)
                             MERGE (e)-[:OBSERVED_PROCEDURE]->(p)
+                            RETURN e.episode_id AS episode_id
                             """, agent=item["agent"], group_id=f"operational-memory-{item['agent']}",
                             procedure_key=item["procedure_key"], episode_id=item["episode_id"],
                             source_episode_ids=item["source_episode_ids"], reason=item["reason"],
-                        ).consume()
+                            **{f"procedure_{key}": value for key, value in item["procedure"].items()},
+                        ).single()
+                        if result is None:
+                            raise ValueError(f"apply precondition changed: {item['agent']} / {item['procedure_key']}")
                     tx.commit()
                 except Exception:
                     tx.rollback()

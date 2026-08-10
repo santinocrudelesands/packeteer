@@ -21,8 +21,9 @@ CHECKS = {
     """,
     "invalid_procedures": """
         MATCH (p:Procedure)
-        WHERE p.allowed <> true OR p.category <> 'catalog'
-           OR p.text IS NULL OR trim(p.text) = ''
+        WHERE p.allowed <> true OR p.name IS NULL OR trim(p.name) = ''
+           OR p.definition IS NULL OR trim(p.definition) = ''
+           OR p.applies_when IS NULL OR p.avoid_when IS NULL OR p.steps IS NULL
            OR p.procedure_key IS NULL OR trim(p.procedure_key) = ''
         RETURN count(p) AS count
     """,

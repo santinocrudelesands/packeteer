@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -31,12 +32,14 @@ class YfinanceMirrorTests(unittest.TestCase):
         self.evaluation_id = str(uuid.uuid4())
         self.request = ["compare AAPL", "--model", "example/value", "line one\nline two"]
         self.manifest = self.run / "run-manifest.json"
-        self.manifest.write_text(json.dumps({
+        self.manifest_data = {
             "run_id": self.run_id,
             "evaluation_id": self.evaluation_id,
             "primary_exit_status": 17,
             "request": {"representation": "argv", "argv": self.request},
-        }))
+            "output": {"promoted_files": []},
+        }
+        self.manifest.write_text(json.dumps(self.manifest_data))
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -49,6 +52,14 @@ class YfinanceMirrorTests(unittest.TestCase):
             "criteria": [{"criterion": "requested comparison", "score": 88, "max_score": 100,
                           "evidence": "analysis.txt"}],
         }
+        files = []
+        for path in sorted(self.run.rglob("*")):
+            if path.is_file() and path != self.manifest and "evaluations" not in path.relative_to(self.run).parts:
+                content = path.read_bytes()
+                files.append({"path": path.relative_to(self.run).as_posix(), "type": "file",
+                              "size_bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()})
+        self.manifest_data["output"]["promoted_files"] = files
+        self.manifest.write_text(json.dumps(self.manifest_data))
         completed = subprocess.CompletedProcess([], 0, stdout=json.dumps(judgment), stderr="")
         observed = {}
 
@@ -83,7 +94,7 @@ class YfinanceMirrorTests(unittest.TestCase):
         self.assertEqual((task["run_id"], task["evaluation_id"]), (self.run_id, self.evaluation_id))
         self.assertNotEqual(observed["workspace"], self.run.resolve())
         self.assertIn(ROOT / ".runtime", observed["workspace"].parents)
-        self.assertEqual(observed["evidence_files"], ["analysis.txt", "run-manifest.json"])
+        self.assertEqual(observed["evidence_files"], ["analysis.txt"])
         self.assertEqual(args[args.index("--extension") + 1], str(mirror.GONDOLIN))
         self.assertIn("--no-extensions", args)
         self.assertNotIn(str(self.run.resolve()), json.dumps(task))
@@ -92,7 +103,9 @@ class YfinanceMirrorTests(unittest.TestCase):
 
     def test_failed_judgment_hands_off_valid_operational_v3_lesson(self):
         judgment = {
-            "score": 10, "result": "fail", "summary": "No requested output was promoted.", "criteria": [],
+            "score": 10, "result": "fail", "summary": "No requested output was promoted.",
+            "criteria": [{"criterion": "requested output", "score": 10, "max_score": 100,
+                          "evidence": "promoted file set"}],
             "irfs_feedback": {
                 "error_encountered": "Did not create the requested durable output.",
                 "lesson": "Check that every requested deliverable exists after promotion.",
@@ -110,10 +123,30 @@ class YfinanceMirrorTests(unittest.TestCase):
         self.assertNotIn("AAPL", event_path.read_text())
         self.assertEqual(event["schema_version"], 3)
 
-    def test_evaluation_is_immutable(self):
+    def test_evaluation_retry_is_idempotent(self):
+        first, _, _ = self.evaluate()
+        second, invoke, _ = self.evaluate()
+        self.assertEqual(first, second)
+        self.assertEqual(invoke.call_count, 0)
+
+    def test_manifest_tampering_is_rejected_before_pi(self):
+        (self.run / "analysis.txt").write_text("original")
         self.evaluate()
-        with self.assertRaises(FileExistsError):
-            self.evaluate()
+        (self.run / "evaluations" / f"{self.evaluation_id}.json").unlink()
+        (self.run / "analysis.txt").write_text("tampered")
+        with mock.patch.object(mirror.subprocess, "run") as invoke, self.assertRaisesRegex(ValueError, "manifest"):
+            mirror.run(self.run, self.run_id, self.evaluation_id, self.manifest, PROMPT, self.outbox)
+        invoke.assert_not_called()
+
+    def test_strict_criteria_totals_and_result_semantics(self):
+        for judgment in (
+            {"score": 80, "result": "pass", "summary": "ok", "criteria": [
+                {"criterion": "x", "score": 79, "max_score": 100, "evidence": "a"}]},
+            {"score": 60, "result": "pass", "summary": "ok", "criteria": [
+                {"criterion": "x", "score": 60, "max_score": 100, "evidence": "a"}]},
+        ):
+            with self.subTest(judgment=judgment), self.assertRaises(ValueError):
+                self.evaluate(judgment)
 
 
 if __name__ == "__main__":

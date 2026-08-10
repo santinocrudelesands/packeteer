@@ -30,4 +30,22 @@ trap cleanup INT TERM EXIT
 
 "$VENV" watcher.py & watcher_pid=$!
 "$VENV" packeteer_monitor.py "$@" & monitor_pid=$!
-wait "$monitor_pid"
+while kill -0 "$watcher_pid" 2>/dev/null && kill -0 "$monitor_pid" 2>/dev/null; do
+  sleep 1
+done
+set +e
+if ! kill -0 "$watcher_pid" 2>/dev/null; then
+  wait "$watcher_pid"
+  status=$?
+  finished="watcher"
+else
+  wait "$monitor_pid"
+  status=$?
+  finished="monitor"
+fi
+set -e
+if [[ "$finished" == "monitor" && " $* " == *" --once "* ]]; then
+  exit "$status"
+fi
+echo "packeteer-reconcile: $finished exited unexpectedly (status $status)" >&2
+exit 1

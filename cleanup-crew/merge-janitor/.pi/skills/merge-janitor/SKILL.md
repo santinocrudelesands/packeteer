@@ -32,7 +32,7 @@ Use the scripts for repeatable reads, transactions, and validation. The agent re
 ## Procedure
 
 1. Connect using the configured `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, and optional `NEO4J_DATABASE` environment variables. Do not print credentials.
-2. Inspect the `Procedure` catalog and collect each node's `procedure_key`, `text`, `category`, and `allowed` value, plus its incoming `OBSERVED_PROCEDURE` episode IDs. Consider only `allowed = true` nodes with non-empty text.
+2. Inspect each rich `Procedure` (`name`, `definition`, `applies_when`, `avoid_when`, and `steps`), its canonical SHA-256 `procedure_key`, `allowed` value, and incoming episode IDs. Consider only complete, `allowed = true` nodes.
 3. Generate a small set of plausible duplicate pairs using meaning, not substring matching. A pair must describe the same action, object, condition, and intended outcome. Do not compare every node blindly when a focused candidate query is available.
 4. For each candidate, state internally:
    - original texts;
@@ -40,11 +40,11 @@ Use the scripts for repeatable reads, transactions, and validation. The agent re
    - why neither procedure conflicts with the other;
    - one concise replacement procedure.
 5. Reject the pair if either text is ambiguous, conditional in a different way, broader or narrower in a material way, contradictory, or not strictly operational. If no pair is clearly equivalent, leave the graph unchanged.
-6. Normalize the replacement into one imperative sentence. Preserve the meaning of both inputs; do not add new policy. The replacement must satisfy the project's current procedure allowlist. If it does not, do not write it—report that the allowlist must be extended first.
-7. Before writing, capture provenance for every source node: `procedure_key`, `text`, and all connected episode IDs. Never delete a source node before its episodes are reconnected.
+6. Produce a complete replacement object with exactly `name`, `definition`, `applies_when`, `avoid_when`, and `steps`; preserve meaning and add no new policy.
+7. Before writing, capture every source rich procedure, canonical key, and connected episode ID. Never delete a source before reconnecting its episodes.
 8. In one Neo4j transaction:
    - choose one surviving `Procedure` node;
-   - set its canonical `text`, recompute its lowercase hyphenated `procedure_key`, and retain `category: 'catalog'` and `allowed: true`;
+   - set all rich fields, recompute the canonical SHA-256 identity from canonical JSON, and retain `allowed: true`;
    - `MERGE` every source episode's `OBSERVED_PROCEDURE` relationship to the survivor;
    - set a compact provenance property such as `merged_from` containing the retired keys and texts;
    - delete duplicate `OBSERVED_PROCEDURE` relationships and then delete retired duplicate nodes only after verifying they have no remaining relationships.

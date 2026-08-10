@@ -2,7 +2,10 @@
 """Run the request-driven yfinance mirror against isolated promoted evidence."""
 
 import argparse
+import fcntl
+import hashlib
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -18,35 +21,39 @@ EVIDENCE_DIRECTORY = "/workspace/expertise/packet/evidence"
 
 
 def atomic_json_new(path, value):
-    """Commit a new JSON file without ever replacing an existing final file."""
+    """Idempotently publish JSON without a check-then-replace race."""
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.parent / f".{path.name}.tmp"
+    encoded = (json.dumps(value, indent=2, sort_keys=True) + "\n").encode()
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    temporary = Path(name)
     try:
-        with temporary.open("x", encoding="utf-8") as file:
-            json.dump(value, file, indent=2, sort_keys=True)
-            file.write("\n")
+        with os.fdopen(fd, "wb") as file:
+            file.write(encoded)
             file.flush()
             os.fsync(file.fileno())
-        if path.exists():
-            raise FileExistsError(path)
-        os.replace(temporary, path)
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            if path.read_bytes() != encoded:
+                raise
         directory_fd = os.open(path.parent, os.O_RDONLY)
         try:
             os.fsync(directory_fd)
         finally:
             os.close(directory_fd)
-    except Exception:
+    finally:
         temporary.unlink(missing_ok=True)
-        raise
 
 
 def mirror_lesson(run_id, evaluation_id, feedback):
-    """A closed v3 event with mirror-specific operational feedback."""
+    """A deterministic closed v3 event with mirror-specific feedback."""
+    episode_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"packeteer:yfinance-mirror:{evaluation_id}"))
     return {
         "schema_version": 3,
         "subagent_name": "yfinance",
         "episode": {
-            "episode_id": str(uuid.uuid4()),
+            "episode_id": episode_id,
             "recorded_at": datetime.now(timezone.utc).isoformat(),
             "category": "verification",
             "procedure": {
@@ -66,92 +73,145 @@ def mirror_lesson(run_id, evaluation_id, feedback):
             "lesson": feedback["lesson"],
             "prevention": feedback["prevention"],
             "provenance": {
-                "source": "mirror",
-                "writer": "yfinance-mirror",
-                "run_id": run_id,
+                "source": "mirror", "writer": "yfinance-mirror", "run_id": run_id,
                 "evaluation_id": evaluation_id,
             },
         },
     }
 
 
+def manifest_files(run_dir, manifest):
+    output = manifest.get("output")
+    records = output.get("promoted_files") if isinstance(output, dict) else None
+    if not isinstance(records, list):
+        raise ValueError("manifest must bind promoted_files")
+    expected, sources = set(), []
+    for record in records:
+        if (not isinstance(record, dict) or set(record) != {"path", "type", "size_bytes", "sha256"}
+                or record["type"] != "file" or not isinstance(record["path"], str)
+                or not isinstance(record["size_bytes"], int) or record["size_bytes"] < 0
+                or not isinstance(record["sha256"], str) or len(record["sha256"]) != 64):
+            raise ValueError("manifest contains invalid promoted file metadata")
+        relative = Path(record["path"])
+        if relative.is_absolute() or ".." in relative.parts or relative.as_posix() in expected:
+            raise ValueError("manifest contains an unsafe or duplicate path")
+        source = run_dir / relative
+        if not source.is_file() or source.is_symlink():
+            raise ValueError(f"promoted evidence is missing or unsafe: {relative}")
+        with source.open("rb") as file:
+            digest = hashlib.file_digest(file, "sha256").hexdigest()
+        if source.stat().st_size != record["size_bytes"] or digest != record["sha256"]:
+            raise ValueError(f"promoted evidence does not match manifest: {relative}")
+        expected.add(relative.as_posix())
+        sources.append((source, relative))
+    actual = {
+        relative.as_posix() for path in run_dir.rglob("*")
+        if path.is_file() and not path.is_symlink()
+        and (relative := path.relative_to(run_dir)).as_posix() != "run-manifest.json"
+        and relative.parts[0] != "evaluations"
+    }
+    if actual != expected:
+        raise ValueError("promoted evidence file set does not match manifest")
+    return sources
+
+
+def validate_judgment(judgment):
+    if not isinstance(judgment, dict):
+        raise ValueError("mirror Pi returned a non-object evaluation")
+    allowed = {"score", "result", "summary", "criteria", "irfs_feedback"}
+    if not set(judgment) <= allowed or not {"score", "result", "summary", "criteria"} <= set(judgment):
+        raise ValueError("mirror Pi returned invalid evaluation fields")
+    score, result, criteria = judgment["score"], judgment["result"], judgment["criteria"]
+    number = lambda value: isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if (not number(score) or not 0 <= score <= 100 or result not in {"pass", "fail"}
+            or not isinstance(judgment["summary"], str) or not judgment["summary"].strip()
+            or not isinstance(criteria, list) or not criteria):
+        raise ValueError("mirror Pi returned an invalid quantitative evaluation")
+    total = maximum = 0
+    for criterion in criteria:
+        if (not isinstance(criterion, dict)
+                or set(criterion) != {"criterion", "score", "max_score", "evidence"}
+                or not all(isinstance(criterion[key], str) and criterion[key].strip() for key in ("criterion", "evidence"))
+                or not number(criterion["score"]) or not number(criterion["max_score"])
+                or criterion["max_score"] <= 0 or not 0 <= criterion["score"] <= criterion["max_score"]):
+            raise ValueError("mirror Pi returned invalid criteria")
+        total += criterion["score"]
+        maximum += criterion["max_score"]
+    if not math.isclose(total, score) or not math.isclose(maximum, 100):
+        raise ValueError("mirror criteria totals do not match score/100")
+    if (result == "pass") != (score >= 70):
+        raise ValueError("mirror result is inconsistent with score")
+    feedback = judgment.get("irfs_feedback")
+    if result == "fail" and (not isinstance(feedback, dict)
+            or set(feedback) != {"error_encountered", "lesson", "prevention"}
+            or not all(isinstance(value, str) and value.strip() for value in feedback.values())):
+        raise ValueError("failed mirror judgment must include specific irfs_feedback")
+    return judgment
+
+
 def run(run_dir, run_id, evaluation_id, manifest_path, prompt_path, outbox):
+    evaluation_dir = Path(run_dir).resolve() / "evaluations"
+    evaluation_dir.mkdir(parents=True, exist_ok=True)
+    with (evaluation_dir / f".{evaluation_id}.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _run(run_dir, run_id, evaluation_id, manifest_path, prompt_path, outbox)
+
+
+def _run(run_dir, run_id, evaluation_id, manifest_path, prompt_path, outbox):
     for value, name in ((run_id, "run_id"), (evaluation_id, "evaluation_id")):
         if str(uuid.UUID(value)) != value.lower():
             raise ValueError(f"{name} must be a UUID")
-
-    run_dir = Path(run_dir).resolve()
-    manifest_path = Path(manifest_path).resolve()
+    run_dir, manifest_path = Path(run_dir).resolve(), Path(manifest_path).resolve()
     with manifest_path.open(encoding="utf-8") as file:
         manifest = json.load(file)
     if manifest.get("run_id") != run_id or manifest.get("evaluation_id") != evaluation_id:
         raise ValueError("manifest identity does not match mirror invocation")
+    sources = manifest_files(run_dir, manifest)
+    evaluation_path = run_dir / "evaluations" / f"{evaluation_id}.json"
+    if evaluation_path.exists():
+        evaluation = json.loads(evaluation_path.read_text())
+        if evaluation.get("run_id") != run_id or evaluation.get("evaluation_id") != evaluation_id:
+            raise ValueError("existing evaluation identity mismatch")
+        if evaluation["result"] == "fail":
+            event = mirror_lesson(run_id, evaluation_id, evaluation["irfs_feedback"])
+            event["episode"]["recorded_at"] = evaluation["evaluated_at"]
+            atomic_json_new(Path(outbox) / f"{event['episode']['episode_id']}.json", event)
+        return evaluation
 
-    task = {
-        "original_request": manifest["request"],
-        "evidence_directory": EVIDENCE_DIRECTORY,
-        "run_id": run_id,
-        "evaluation_id": evaluation_id,
-        "primary_exit_status": manifest["primary_exit_status"],
-    }
+    task = {"original_request": manifest["request"], "evidence_directory": EVIDENCE_DIRECTORY,
+            "run_id": run_id, "evaluation_id": evaluation_id,
+            "primary_exit_status": manifest["primary_exit_status"]}
     runtime = ROOT / ".runtime"
     runtime.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="yfinance-mirror.", dir=runtime) as temporary:
         workspace = Path(temporary) / "example_subagents/yfinance-mirror"
         evidence = workspace / "expertise/packet/evidence"
-        output = Path(temporary) / "database/yfinance-mirror"
-        evidence.mkdir(parents=True)
-        output.mkdir(parents=True)
         (workspace / "expertise/irfs").mkdir(parents=True)
-        for directory, names, files in os.walk(run_dir, followlinks=False):
-            names[:] = [name for name in names if not (Path(directory) / name).is_symlink()]
-            relative = Path(directory).relative_to(run_dir)
-            for name in files:
-                source = Path(directory) / name
-                if source.is_file() and not source.is_symlink():
-                    destination = evidence / relative / name
-                    destination.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(source, destination)
-        completed = subprocess.run(
-            [
-                "pi", "--print", "--mode", os.environ.get("PI_MODE", "text"), "--no-session",
-                "--name", "yfinance-mirror", "--no-extensions", "--no-context-files", "--no-skills",
-                "--extension", str(GONDOLIN), "--append-system-prompt", str(Path(prompt_path).resolve()),
-                json.dumps(task, ensure_ascii=False),
-            ],
-            cwd=workspace, text=True, capture_output=True,
-        )
+        evidence.mkdir(parents=True)
+        for source, relative in sources:
+            destination = evidence / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
+        completed = subprocess.run([
+            "pi", "--print", "--mode", os.environ.get("PI_MODE", "text"), "--no-session",
+            "--name", "yfinance-mirror", "--no-extensions", "--no-context-files", "--no-skills",
+            "--extension", str(GONDOLIN), "--append-system-prompt", str(Path(prompt_path).resolve()),
+            json.dumps(task, ensure_ascii=False),
+        ], cwd=workspace, text=True, capture_output=True)
     if completed.returncode:
         raise RuntimeError(f"mirror Pi exited {completed.returncode}: {completed.stderr.strip()}")
-    judgment = json.loads(completed.stdout)
-    score = judgment.get("score")
-    if (not isinstance(score, (int, float)) or isinstance(score, bool) or not 0 <= score <= 100
-            or judgment.get("result") not in {"pass", "fail"}
-            or not isinstance(judgment.get("summary"), str)
-            or not isinstance(judgment.get("criteria"), list)):
-        raise ValueError("mirror Pi returned an invalid quantitative evaluation")
-    feedback = judgment.get("irfs_feedback")
-    if judgment.get("result") == "fail":
-        if (not isinstance(feedback, dict)
-                or set(feedback) != {"error_encountered", "lesson", "prevention"}
-                or not all(isinstance(value, str) and value.strip() for value in feedback.values())):
-            raise ValueError("failed mirror judgment must include specific irfs_feedback")
-
-    evaluation = {
-        "schema_version": 1,
-        "agent": "yfinance",
-        "evaluation_id": evaluation_id,
-        "run_id": run_id,
-        "evaluated_at": datetime.now(timezone.utc).isoformat(),
-        "primary_exit_status": manifest["primary_exit_status"],
-        "score": score,
-        "result": judgment["result"],
-        "summary": judgment["summary"],
-        "criteria": judgment["criteria"],
-    }
-    atomic_json_new(run_dir / "evaluations" / f"{evaluation_id}.json", evaluation)
+    judgment = validate_judgment(json.loads(completed.stdout))
+    evaluated_at = datetime.now(timezone.utc).isoformat()
+    evaluation = {"schema_version": 1, "agent": "yfinance", "evaluation_id": evaluation_id,
+                  "run_id": run_id, "evaluated_at": evaluated_at,
+                  "primary_exit_status": manifest["primary_exit_status"],
+                  **{key: judgment[key] for key in ("score", "result", "summary", "criteria")}}
+    if judgment["result"] == "fail":
+        evaluation["irfs_feedback"] = judgment["irfs_feedback"]
+    atomic_json_new(evaluation_path, evaluation)
     if evaluation["result"] == "fail":
-        event = mirror_lesson(run_id, evaluation_id, feedback)
+        event = mirror_lesson(run_id, evaluation_id, judgment["irfs_feedback"])
+        event["episode"]["recorded_at"] = evaluated_at
         atomic_json_new(Path(outbox) / f"{event['episode']['episode_id']}.json", event)
     return evaluation
 
