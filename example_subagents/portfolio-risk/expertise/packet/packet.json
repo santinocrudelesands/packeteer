@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "subagent_name": "portfolio-risk",
   "memory_policy": "operational-only",
   "procedures": [],

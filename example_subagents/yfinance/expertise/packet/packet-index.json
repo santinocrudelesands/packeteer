@@ -41,6 +41,18 @@
       "episode_count": 1
     },
     {
+      "id": "f1b19a7dfd43149e5bc1c5ae8b89c81640d5b6f135c8e3fa5385f384a5099bfe",
+      "name": "Handle intentionally unavailable command tests",
+      "summary": "Records an expected command-not-found result and completes the independent requested deliverable.",
+      "applies_when": [
+        "a test explicitly requires running a command known to be unavailable"
+      ],
+      "avoid_when": [
+        "the command is expected to be installed and must succeed for the task"
+      ],
+      "episode_count": 1
+    },
+    {
       "id": "f217953c15263f5055ebeaaaa5e3fda13fed1a5d802b72bd9a2b074aeea2f302",
       "name": "Handle rate-limited library retrievals",
       "summary": "Treat a library rate-limit exception as a failed retrieval rather than as empty data.",
@@ -199,10 +211,22 @@
         "a successful response and expected content type are confirmed"
       ],
       "episode_count": 1
+    },
+    {
+      "id": "6ed3459f893386ef5f185c76b1cb4b42a0adf8b0c5101f274fdd71bc3fa81c5d",
+      "name": "Verify requested deliverables after promotion",
+      "summary": "Check durable promoted output against the request that produced it before cleanup.",
+      "applies_when": [
+        "a run has promoted requested deliverables"
+      ],
+      "avoid_when": [
+        "no durable deliverable was requested"
+      ],
+      "episode_count": 1
     }
   ],
   "sync": {
-    "last_observed_at": "2026-08-10T14:55:59.092392000+00:00",
+    "last_observed_at": "2026-08-10T15:43:01.923576000+00:00",
     "status": "reconciled",
     "evidence_ids": [
       "032a22d0-c29e-436d-abd4-25e5934df17b",
@@ -210,12 +234,14 @@
       "1149546b-4994-44ae-b065-3821df5da9ee",
       "118e80d2-5eb9-4864-9f72-13078b766dcd",
       "1fdc96ad-9995-4e1d-a679-d6abbb37a88c",
+      "25eed4f0-b10c-429a-828b-09160a7ad504",
       "2cfb3d9b-9585-4f28-8624-e0c345125133",
       "2d0c7840-566f-4442-bf88-845456aea524",
       "2e2b11ea-10bf-45fe-8066-abcc99030200",
       "36b4b3fa-29e1-4c02-987d-210e9db849fe",
       "37e16971-935b-4563-9f78-e79ca47a2408",
       "45ca5a87-6fc0-4e0d-8c2b-7da14485cec0",
+      "463379af-97ae-4620-b07e-609aa6f37033",
       "683a92de-85fd-4712-a97c-f6e95a2d786e",
       "b55d1aa7-fdac-4fa6-ab64-8b0f0d713fa6",
       "c5e544ca-9c32-4771-a37c-07f3d064b0d5",

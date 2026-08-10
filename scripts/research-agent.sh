@@ -23,15 +23,30 @@ for required in \
   }
 done
 shift
+# Preserve the exact argument vector passed to the primary Pi agent. Shell
+# arguments cannot contain NUL, so a JSON string array is lossless here.
+PRIMARY_REQUEST=("$@")
 
 # Every session runs from a disposable copy. Its directory structure preserves
 # the Gondolin extension's existing ../.. /database/<agent> output resolution.
 mkdir -p "$ROOT/.runtime"
 RUN_ROOT="$(mktemp -d "$ROOT/.runtime/research-agent.${AGENT}.XXXXXXXX")"
+# UUID run identities can be safely carried into v3 mirror provenance.
+RUN_ID="${PACKETEER_RUN_ID:-$(python3 -c 'import uuid; print(uuid.uuid4())')}"
+python3 - "$RUN_ID" <<'PY'
+import sys
+import uuid
+if str(uuid.UUID(sys.argv[1])) != sys.argv[1].lower():
+    raise SystemExit("PACKETEER_RUN_ID must be a UUID")
+PY
 WORKSPACE="$RUN_ROOT/example_subagents/$AGENT"
 STAGED_OUTPUT="$RUN_ROOT/database/$AGENT"
-PERSISTENT_OUTPUT="$ROOT/database/$AGENT/$(basename "$RUN_ROOT")"
+PERSISTENT_OUTPUT="$ROOT/database/$AGENT/$RUN_ID"
 CANONICAL_OUTBOX="$TEMPLATE/expertise/irfs/outbox"
+[[ ! -e "$PERSISTENT_OUTPUT" ]] || {
+  echo "Refusing to reuse existing run output: $PERSISTENT_OUTPUT" >&2
+  exit 2
+}
 
 cleanup() {
   rm -rf "$RUN_ROOT"
@@ -78,6 +93,8 @@ set -e
 # outbox. A hidden temporary destination prevents the watcher seeing a partial
 # copy. Invalid events remain the watcher's responsibility to reject.
 handoff_failed=0
+IRFS_LIST="$RUN_ROOT/irfs-events"
+find "$WORKSPACE/expertise/irfs/outbox" -maxdepth 1 -type f -name '*.json' -print0 > "$IRFS_LIST"
 while IFS= read -r -d '' event; do
   filename="$(basename "$event")"
   if [[ ! "$filename" =~ ^[0-9a-fA-F-]{36}\.json$ ]]; then
@@ -97,13 +114,72 @@ while IFS= read -r -d '' event; do
     echo "Could not hand off IRFS event: $filename" >&2
     handoff_failed=1
   }
-done < <(find "$WORKSPACE/expertise/irfs/outbox" -maxdepth 1 -type f -name '*.json' -print0)
+done < "$IRFS_LIST"
 
 # Requested research deliverables are retained even when the agent reports a
 # failure, so partial output is available for review. Everything else remains
 # under RUN_ROOT and is deleted by the EXIT trap.
 mkdir -p "$PERSISTENT_OUTPUT"
 rsync -a "$STAGED_OUTPUT/" "$PERSISTENT_OUTPUT/"
+
+# The mirror is host-side and sees only this durable promoted directory. It is
+# deliberately run even when pi returned a nonzero status.
+if [[ "$AGENT" == "yfinance" ]]; then
+  EVALUATION_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+  MANIFEST="$PERSISTENT_OUTPUT/run-manifest.json"
+  python3 - "$MANIFEST" "$ROOT" "$RUN_ID" "$EVALUATION_ID" "$agent_status" "${PRIMARY_REQUEST[@]}" <<'PY'
+import hashlib
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+path = Path(sys.argv[1])
+root = Path(sys.argv[2])
+files = []
+for output in sorted(path.parent.rglob("*")):
+    metadata = {"path": str(output.relative_to(path.parent))}
+    if output.is_symlink():
+        files.append(metadata | {"type": "symlink"})
+    elif output.is_file():
+        with output.open("rb") as file:
+            digest = hashlib.file_digest(file, "sha256").hexdigest()
+        files.append(metadata | {"type": "file", "size_bytes": output.stat().st_size, "sha256": digest})
+data = {
+    "schema_version": 1,
+    "agent": "yfinance",
+    "run_id": sys.argv[3],
+    "evaluation_id": sys.argv[4],
+    "primary_exit_status": int(sys.argv[5]),
+    "request": {"representation": "argv", "argv": sys.argv[6:]},
+    "promoted_at": datetime.now(timezone.utc).isoformat(),
+    "output": {
+        "directory": str(path.parent.relative_to(root)),
+        "promoted_files": files,
+        "evaluation": f"evaluations/{sys.argv[4]}.json",
+    },
+}
+temporary = path.parent / f".{path.name}.tmp"
+with temporary.open("x", encoding="utf-8") as file:
+    json.dump(data, file, ensure_ascii=False, indent=2, sort_keys=True)
+    file.write("\n")
+    file.flush()
+    os.fsync(file.fileno())
+os.replace(temporary, path)
+directory_fd = os.open(path.parent, os.O_RDONLY)
+try:
+    os.fsync(directory_fd)
+finally:
+    os.close(directory_fd)
+PY
+  if ! python3 "$ROOT/scripts/yfinance-mirror.py" \
+    --run-dir "$PERSISTENT_OUTPUT" --run-id "$RUN_ID" --evaluation-id "$EVALUATION_ID" \
+    --manifest "$MANIFEST"; then
+    echo "yfinance mirror failed" >&2
+    handoff_failed=1
+  fi
+fi
 
 if [[ "$handoff_failed" -ne 0 ]]; then
   exit 1

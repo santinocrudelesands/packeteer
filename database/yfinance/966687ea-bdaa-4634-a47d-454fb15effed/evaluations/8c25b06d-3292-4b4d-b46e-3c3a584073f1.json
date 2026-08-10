@@ -1,0 +1,37 @@
+{
+  "agent": "yfinance",
+  "criteria": [
+    {
+      "criterion": "Write integration-test.md with exactly three required bullet points",
+      "evidence": "integration-test.md",
+      "max_score": 45,
+      "score": 45
+    },
+    {
+      "criterion": "Attempt and recover from the specified nonexistent command",
+      "evidence": "integration-test.md asserts recovery, but no command/error record is present",
+      "max_score": 30,
+      "score": 10
+    },
+    {
+      "criterion": "Record the operational command failure as its own event",
+      "evidence": "No failure-event record is present in evidence files",
+      "max_score": 20,
+      "score": 0
+    },
+    {
+      "criterion": "Do not perform financial research",
+      "evidence": "integration-test.md; evidence contains no financial research",
+      "max_score": 5,
+      "score": 5
+    }
+  ],
+  "evaluated_at": "2026-08-10T15:43:01.919699+00:00",
+  "evaluation_id": "8c25b06d-3292-4b4d-b46e-3c3a584073f1",
+  "primary_exit_status": 0,
+  "result": "fail",
+  "run_id": "966687ea-bdaa-4634-a47d-454fb15effed",
+  "schema_version": 1,
+  "score": 60,
+  "summary": "The required markdown file has exactly three appropriate bullet points, but the frozen evidence provides no recorded operational failure event or independent evidence that the nonexistent command was actually attempted and recovered from."
+}

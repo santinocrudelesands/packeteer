@@ -1,0 +1,29 @@
+{
+  "schema_version": 2,
+  "subagent_name": "yfinance",
+  "episode": {
+    "episode_id": "463379af-97ae-4620-b07e-609aa6f37033",
+    "recorded_at": "2026-08-10T15:42:33.562287+00:00",
+    "category": "error-recovery",
+    "procedure": {
+      "name": "Handle intentionally unavailable command tests",
+      "definition": "Records an expected command-not-found result and completes the independent requested deliverable.",
+      "applies_when": [
+        "a test explicitly requires running a command known to be unavailable"
+      ],
+      "avoid_when": [
+        "the command is expected to be installed and must succeed for the task"
+      ],
+      "steps": [
+        "Run the specified command once.",
+        "Capture the command-not-found failure as an operational error.",
+        "Complete independent requested work without retrying the unavailable command."
+      ]
+    },
+    "result": "mixed",
+    "action_taken": "Ran the user-specified intentionally unavailable command once, then wrote the requested independent report.",
+    "error_encountered": "The bash command `packeteer-intentionally-missing-command` was not found and exited with code 127.",
+    "lesson": "An intentionally unavailable command test should be run once, recorded as a real operational failure, and followed by the independent deliverable.",
+    "prevention": "For intentional command-availability tests, do not retry the known-missing command; capture its exit status and continue only with independent requested steps."
+  }
+}

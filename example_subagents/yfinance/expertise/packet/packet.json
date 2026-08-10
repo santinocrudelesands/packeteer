@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "subagent_name": "yfinance",
   "memory_policy": "operational-only",
   "procedures": [
@@ -82,6 +82,34 @@
           "error_encountered": "The runtime returned `/bin/bash: git: command not found`.",
           "lesson": "Verify executable availability before relying on a source-control check in an isolated runtime.",
           "prevention": "Run `command -v git` first; if absent, report that source-control status is unavailable and use filesystem and digest checks only for the needed validation scope."
+        }
+      ]
+    },
+    {
+      "id": "f1b19a7dfd43149e5bc1c5ae8b89c81640d5b6f135c8e3fa5385f384a5099bfe",
+      "name": "Handle intentionally unavailable command tests",
+      "definition": "Records an expected command-not-found result and completes the independent requested deliverable.",
+      "applies_when": [
+        "a test explicitly requires running a command known to be unavailable"
+      ],
+      "avoid_when": [
+        "the command is expected to be installed and must succeed for the task"
+      ],
+      "steps": [
+        "Run the specified command once.",
+        "Capture the command-not-found failure as an operational error.",
+        "Complete independent requested work without retrying the unavailable command."
+      ],
+      "episodes": [
+        {
+          "episode_id": "463379af-97ae-4620-b07e-609aa6f37033",
+          "recorded_at": "2026-08-10T15:42:33.562287000+00:00",
+          "category": "error-recovery",
+          "result": "mixed",
+          "action_taken": "Ran the user-specified intentionally unavailable command once, then wrote the requested independent report.",
+          "error_encountered": "The bash command `packeteer-intentionally-missing-command` was not found and exited with code 127.",
+          "lesson": "An intentionally unavailable command test should be run once, recorded as a real operational failure, and followed by the independent deliverable.",
+          "prevention": "For intentional command-availability tests, do not retry the known-missing command; capture its exit status and continue only with independent requested steps."
         }
       ]
     },
@@ -448,10 +476,44 @@
           "prevention": "Probe status and response format before invoking the parser."
         }
       ]
+    },
+    {
+      "id": "6ed3459f893386ef5f185c76b1cb4b42a0adf8b0c5101f274fdd71bc3fa81c5d",
+      "name": "Verify requested deliverables after promotion",
+      "definition": "Check durable promoted output against the request that produced it before cleanup.",
+      "applies_when": [
+        "a run has promoted requested deliverables"
+      ],
+      "avoid_when": [
+        "no durable deliverable was requested"
+      ],
+      "steps": [
+        "Read only the durable promoted output.",
+        "Compare the output with the original per-run request.",
+        "Record request-fulfillment failures for operational follow-up."
+      ],
+      "episodes": [
+        {
+          "episode_id": "25eed4f0-b10c-429a-828b-09160a7ad504",
+          "recorded_at": "2026-08-10T15:43:01.923576000+00:00",
+          "category": "verification",
+          "result": "failed",
+          "action_taken": "Evaluated durable promoted output against the original run request.",
+          "error_encountered": "The promoted output did not fulfill the run request.",
+          "lesson": "Durable output should be checked against its originating request before temporary workspace cleanup.",
+          "prevention": "Evaluate each promoted output against its per-run request before considering the run complete.",
+          "provenance": {
+            "source": "mirror",
+            "writer": "yfinance-mirror",
+            "run_id": "966687ea-bdaa-4634-a47d-454fb15effed",
+            "evaluation_id": "8c25b06d-3292-4b4d-b46e-3c3a584073f1"
+          }
+        }
+      ]
     }
   ],
   "sync": {
-    "last_observed_at": "2026-08-10T14:55:59.092392000+00:00",
+    "last_observed_at": "2026-08-10T15:43:01.923576000+00:00",
     "status": "reconciled",
     "evidence_ids": [
       "032a22d0-c29e-436d-abd4-25e5934df17b",
@@ -459,12 +521,14 @@
       "1149546b-4994-44ae-b065-3821df5da9ee",
       "118e80d2-5eb9-4864-9f72-13078b766dcd",
       "1fdc96ad-9995-4e1d-a679-d6abbb37a88c",
+      "25eed4f0-b10c-429a-828b-09160a7ad504",
       "2cfb3d9b-9585-4f28-8624-e0c345125133",
       "2d0c7840-566f-4442-bf88-845456aea524",
       "2e2b11ea-10bf-45fe-8066-abcc99030200",
       "36b4b3fa-29e1-4c02-987d-210e9db849fe",
       "37e16971-935b-4563-9f78-e79ca47a2408",
       "45ca5a87-6fc0-4e0d-8c2b-7da14485cec0",
+      "463379af-97ae-4620-b07e-609aa6f37033",
       "683a92de-85fd-4712-a97c-f6e95a2d786e",
       "b55d1aa7-fdac-4fa6-ab64-8b0f0d713fa6",
       "c5e544ca-9c32-4771-a37c-07f3d064b0d5",

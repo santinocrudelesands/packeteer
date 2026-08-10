@@ -1,0 +1,26 @@
+{
+  "agent": "yfinance",
+  "evaluation_id": "8c25b06d-3292-4b4d-b46e-3c3a584073f1",
+  "output": {
+    "directory": "database/yfinance/966687ea-bdaa-4634-a47d-454fb15effed",
+    "evaluation": "evaluations/8c25b06d-3292-4b4d-b46e-3c3a584073f1.json",
+    "promoted_files": [
+      {
+        "path": "integration-test.md",
+        "sha256": "5c14d0667a40b7af2f9c6deb3780c915ce8d06204b5a143825309b3c009731fb",
+        "size_bytes": 104,
+        "type": "file"
+      }
+    ]
+  },
+  "primary_exit_status": 0,
+  "promoted_at": "2026-08-10T15:42:40.669464+00:00",
+  "request": {
+    "argv": [
+      "Integration test only: first attempt to run the intentionally nonexistent command `packeteer-intentionally-missing-command` so that you encounter and recover from a real operational error. Then write `/output/integration-test.md` with exactly three bullet points: that the integration test ran, that the command failure was recovered, and that no financial research was requested. Do not perform financial research. Follow your IRFS instructions and record the operational command failure as its own event before exiting."
+    ],
+    "representation": "argv"
+  },
+  "run_id": "966687ea-bdaa-4634-a47d-454fb15effed",
+  "schema_version": 1
+}

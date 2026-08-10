@@ -1,0 +1,35 @@
+{
+  "episode": {
+    "action_taken": "Evaluated durable promoted output against the original run request.",
+    "category": "verification",
+    "episode_id": "25eed4f0-b10c-429a-828b-09160a7ad504",
+    "error_encountered": "The promoted output did not fulfill the run request.",
+    "lesson": "Durable output should be checked against its originating request before temporary workspace cleanup.",
+    "prevention": "Evaluate each promoted output against its per-run request before considering the run complete.",
+    "procedure": {
+      "applies_when": [
+        "a run has promoted requested deliverables"
+      ],
+      "avoid_when": [
+        "no durable deliverable was requested"
+      ],
+      "definition": "Check durable promoted output against the request that produced it before cleanup.",
+      "name": "Verify requested deliverables after promotion",
+      "steps": [
+        "Read only the durable promoted output.",
+        "Compare the output with the original per-run request.",
+        "Record request-fulfillment failures for operational follow-up."
+      ]
+    },
+    "provenance": {
+      "evaluation_id": "8c25b06d-3292-4b4d-b46e-3c3a584073f1",
+      "run_id": "966687ea-bdaa-4634-a47d-454fb15effed",
+      "source": "mirror",
+      "writer": "yfinance-mirror"
+    },
+    "recorded_at": "2026-08-10T15:43:01.923576+00:00",
+    "result": "failed"
+  },
+  "schema_version": 3,
+  "subagent_name": "yfinance"
+}

@@ -1,6 +1,6 @@
 # Packeteer
 
-Gondolin-isolated financial research agents live in `example_subagents/`. Add or remove valid agent directories without changing the codebase. Every launch runs from a disposable copy under `.runtime/`, which is deleted after the run. Only requested outputs are retained under `database/<agent>/<run-id>/`; finalized operational IRFS events are handed to the existing watcher pipeline. Persistent memory is restricted to allowlisted operational procedures.
+Gondolin-isolated financial research agents live in `example_subagents/`. Add or remove valid agent directories without changing the codebase. Every launch runs from a disposable copy under `.runtime/`, which is deleted after the run. Only requested outputs are retained under `database/<agent>/<run-id>/`; finalized operational IRFS events are handed to the existing watcher pipeline. Persistent memory is restricted to allowlisted operational procedures. After every yfinance promotion—even when the primary exits nonzero—the host records a lossless request and output manifest, copies the promoted evidence into a fresh disposable Gondolin workspace, and launches the request-driven mirror against that read-only snapshot. Its quantitative evaluation is committed immutably under `evaluations/`; failed judgments produce a provenance-linked v3 operational-only mirror lesson through yfinance’s canonical IRFS outbox.
 
 ```text
 example_subagents/<agent>/   isolated workspace: only .pi and expertise
