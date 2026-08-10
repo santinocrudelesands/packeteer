@@ -4,6 +4,59 @@
   "memory_policy": "operational-only",
   "procedures": [
     {
+      "id": "f79b98bf235936b5e79ddd48b5200e9a9951813362480d9e3a851b0e53c5d3a5",
+      "name": "Bound retries after source rate limits",
+      "definition": "Avoid assuming a short delay clears a remote rate limit.",
+      "applies_when": [
+        "a remote source has just rate-limited a request"
+      ],
+      "avoid_when": [
+        "the source supplies a retry interval or access is restored"
+      ],
+      "steps": [
+        "Use the provider retry guidance when available.",
+        "After a bounded retry fails, change strategy."
+      ],
+      "episodes": [
+        {
+          "episode_id": "1fdc96ad-9995-4e1d-a679-d6abbb37a88c",
+          "recorded_at": "2026-08-10T14:55:59.033366000+00:00",
+          "category": "source-selection",
+          "result": "failed",
+          "action_taken": "Retried the same library request after a delay.",
+          "error_encountered": "The retry received the same rate-limit exception.",
+          "lesson": "A delayed retry can remain blocked under a shared or persistent limit.",
+          "prevention": "Limit retries and move to a distinct, documented recovery after failure."
+        }
+      ]
+    },
+    {
+      "id": "da2c1dea449746af93202333c32848f92fe3a02f76811f2ae46dfd4d4ca50370",
+      "name": "Check package installer availability",
+      "definition": "Select an installer only after confirming it is attached to the chosen interpreter.",
+      "applies_when": [
+        "provisioning Python dependencies in a constrained runtime"
+      ],
+      "avoid_when": [
+        "the interpreter-specific installer was already confirmed"
+      ],
+      "steps": [
+        "Probe the interpreter installer, then use an available environment manager if absent."
+      ],
+      "episodes": [
+        {
+          "episode_id": "45ca5a87-6fc0-4e0d-8c2b-7da14485cec0",
+          "recorded_at": "2026-08-10T14:55:59.000270000+00:00",
+          "category": "tooling",
+          "result": "failed",
+          "action_taken": "Attempted to install the missing dependency with the selected interpreter module.",
+          "error_encountered": "The interpreter reported that its package-installation module was unavailable.",
+          "lesson": "Interpreter availability does not imply its package installer is installed.",
+          "prevention": "Check the interpreter-specific installer before issuing installation commands."
+        }
+      ]
+    },
+    {
       "id": "19f2f4a3124b1425510c2ab44f7a651dbd2e676fcce85d02f750c0060e56545e",
       "name": "Confirm tool availability before dependent checks",
       "definition": "Avoids treating an unavailable command as a completed workspace status check.",
@@ -29,6 +82,60 @@
           "error_encountered": "The runtime returned `/bin/bash: git: command not found`.",
           "lesson": "Verify executable availability before relying on a source-control check in an isolated runtime.",
           "prevention": "Run `command -v git` first; if absent, report that source-control status is unavailable and use filesystem and digest checks only for the needed validation scope."
+        }
+      ]
+    },
+    {
+      "id": "f217953c15263f5055ebeaaaa5e3fda13fed1a5d802b72bd9a2b074aeea2f302",
+      "name": "Handle rate-limited library retrievals",
+      "definition": "Treat a library rate-limit exception as a failed retrieval rather than as empty data.",
+      "applies_when": [
+        "retrieving remote data through a client library"
+      ],
+      "avoid_when": [
+        "the remote request completed successfully"
+      ],
+      "steps": [
+        "Detect the rate-limit exception.",
+        "Do not treat it as data.",
+        "Choose a documented fallback or stop."
+      ],
+      "episodes": [
+        {
+          "episode_id": "2cfb3d9b-9585-4f28-8624-e0c345125133",
+          "recorded_at": "2026-08-10T14:55:59.024099000+00:00",
+          "category": "source-selection",
+          "result": "failed",
+          "action_taken": "Requested recent history through the standard client-library method.",
+          "error_encountered": "The client raised a rate-limit exception before returning data.",
+          "lesson": "Rate limiting is an explicit source failure, not evidence of missing records.",
+          "prevention": "Catch the specific exception and switch only to a transparent fallback."
+        }
+      ]
+    },
+    {
+      "id": "9b0f216ddf8911ebf536fb6a8cd550486a0f8b84924821132744ac60c8417f7c",
+      "name": "Preflight Python dependency imports",
+      "definition": "Verify required Python imports before starting a dependent retrieval workflow.",
+      "applies_when": [
+        "starting a Python workflow with third-party packages"
+      ],
+      "avoid_when": [
+        "the package import was already confirmed in the unchanged environment"
+      ],
+      "steps": [
+        "Run the import probe and provision an isolated environment if it fails."
+      ],
+      "episodes": [
+        {
+          "episode_id": "683a92de-85fd-4712-a97c-f6e95a2d786e",
+          "recorded_at": "2026-08-10T14:55:58.983329000+00:00",
+          "category": "tooling",
+          "result": "failed",
+          "action_taken": "Ran a Python version and package-import preflight.",
+          "error_encountered": "The required third-party module raised ModuleNotFoundError.",
+          "lesson": "A runtime can provide Python without the requested package.",
+          "prevention": "Probe imports before retrieval and create an isolated environment when the module is absent."
         }
       ]
     },
@@ -91,6 +198,34 @@
       ]
     },
     {
+      "id": "dec559edad4f9ff4b25fe79b0c0157979d977bda77298cd7fdbd3c93c9e92e39",
+      "name": "Provision an isolated Python environment",
+      "definition": "Recover from missing interpreter tooling by using a confirmed environment manager in the disposable workspace.",
+      "applies_when": [
+        "a required Python package or installer is absent"
+      ],
+      "avoid_when": [
+        "the needed package and installer are already available"
+      ],
+      "steps": [
+        "Probe an environment manager.",
+        "Create an isolated workspace environment.",
+        "Install the dependency into that environment."
+      ],
+      "episodes": [
+        {
+          "episode_id": "1149546b-4994-44ae-b065-3821df5da9ee",
+          "recorded_at": "2026-08-10T14:55:59.011774000+00:00",
+          "category": "error-recovery",
+          "result": "worked",
+          "action_taken": "Probed available environment managers and provisioned the dependency in an isolated workspace environment.",
+          "error_encountered": "none",
+          "lesson": "An available environment manager can recover from an interpreter lacking its own installer without modifying the mounted project.",
+          "prevention": "Use a workspace-local environment and cache for this recovery path."
+        }
+      ]
+    },
+    {
       "id": "dcaf055b3b5367dd922565d3d6c53d8d704c5090fdd52d773c325783dc225d98",
       "name": "Prune immutable event storage from inventories",
       "definition": "Keeps diagnostic inventories from crossing write-only storage boundaries.",
@@ -147,16 +282,193 @@
           "prevention": "Use an existence check or a constrained file listing before opening inferred documentation paths; fall back to the manifest and extension source when no root README is present."
         }
       ]
+    },
+    {
+      "id": "5a05c67e965c92addbe6dae33c8c983d0ba59773e8c881e0891127e364c0020e",
+      "name": "Treat raw endpoint throttling as source-wide",
+      "definition": "Recognize repeated throttling from direct endpoints as a source availability failure.",
+      "applies_when": [
+        "library and direct requests to the same remote source fail"
+      ],
+      "avoid_when": [
+        "a documented alternate endpoint is known healthy"
+      ],
+      "steps": [
+        "Perform one bounded direct diagnostic request.",
+        "If throttled, stop querying that source."
+      ],
+      "episodes": [
+        {
+          "episode_id": "05a3cabf-c446-443d-9138-b62da0bc419c",
+          "recorded_at": "2026-08-10T14:55:59.054599000+00:00",
+          "category": "source-selection",
+          "result": "failed",
+          "action_taken": "Tested a direct endpoint through the client session after library requests failed.",
+          "error_encountered": "The endpoint returned HTTP 429.",
+          "lesson": "A direct endpoint can confirm that the remote source remains unavailable beyond the library wrapper.",
+          "prevention": "Do not continue probing a source after a direct throttling confirmation."
+        }
+      ]
+    },
+    {
+      "id": "87718bc721437588011a80feab4a084638511eef98d25fb378919761e7f24703",
+      "name": "Use a validated transparent fallback",
+      "definition": "Complete a deliverable with a separately validated fallback while clearly disclosing the substitution.",
+      "applies_when": [
+        "the requested remote client is unavailable and another public source is accessible"
+      ],
+      "avoid_when": [
+        "the original retrieval succeeds"
+      ],
+      "steps": [
+        "Validate fallback application status.",
+        "Extract the latest returned row.",
+        "Disclose the fallback and limitation in the deliverable."
+      ],
+      "episodes": [
+        {
+          "episode_id": "032a22d0-c29e-436d-abd4-25e5934df17b",
+          "recorded_at": "2026-08-10T14:55:59.092392000+00:00",
+          "category": "error-recovery",
+          "result": "worked",
+          "action_taken": "Corrected the fallback parameter format, validated the structured response, and generated the requested report.",
+          "error_encountered": "none",
+          "lesson": "A validated fallback can restore task completion when the requested client is rate-limited, provided the substitution is explicit.",
+          "prevention": "State the unavailable method, fallback method, timestamp, and limitation in the deliverable."
+        }
+      ]
+    },
+    {
+      "id": "13199ba80713dc48ab0fdc79de8a440abd179b8854d8f754ae1e3cef20df056e",
+      "name": "Validate alternate client strategies",
+      "definition": "Do not assume an alternate client authentication or cookie strategy bypasses remote throttling.",
+      "applies_when": [
+        "testing an alternate request strategy after a client failure"
+      ],
+      "avoid_when": [
+        "the strategy was independently verified for the runtime"
+      ],
+      "steps": [
+        "Issue one bounded test.",
+        "Record its result.",
+        "Stop repeating failed strategies."
+      ],
+      "episodes": [
+        {
+          "episode_id": "37e16971-935b-4563-9f78-e79ca47a2408",
+          "recorded_at": "2026-08-10T14:55:59.044163000+00:00",
+          "category": "source-selection",
+          "result": "failed",
+          "action_taken": "Changed the client to its alternate request strategy and retried the history call.",
+          "error_encountered": "The alternate strategy also raised a rate-limit exception.",
+          "lesson": "Changing a client-side strategy does not necessarily change server-side rate limits.",
+          "prevention": "Test alternate strategies once and then select a different source path."
+        }
+      ]
+    },
+    {
+      "id": "9ea5cadb342483c2314a88fe42c7721bb20d39c7ebc91044876a2468f4dc9c71",
+      "name": "Validate alternate endpoint availability",
+      "definition": "Check a distinct endpoint result before relying on it as a recovery path.",
+      "applies_when": [
+        "switching endpoints after remote-source failures"
+      ],
+      "avoid_when": [
+        "the endpoint response is already validated"
+      ],
+      "steps": [
+        "Make one bounded request.",
+        "Require a successful status and usable payload before adoption."
+      ],
+      "episodes": [
+        {
+          "episode_id": "e4273c2e-78cf-49ff-bca8-991754832cde",
+          "recorded_at": "2026-08-10T14:55:59.065196000+00:00",
+          "category": "source-selection",
+          "result": "failed",
+          "action_taken": "Tested an alternate endpoint after the initial direct endpoint was throttled.",
+          "error_encountered": "The alternate endpoint also returned HTTP 429.",
+          "lesson": "Endpoint variation did not restore access in this runtime.",
+          "prevention": "Require a successful response before treating an alternate endpoint as viable."
+        }
+      ]
+    },
+    {
+      "id": "b8cb609d86e3d897bbaa0f5bb6bb5b0b00c8030c456e381bdd0ef306a941dc32",
+      "name": "Validate fallback request parameters",
+      "definition": "Inspect structured error payloads and correct request parameter formats before parsing records.",
+      "applies_when": [
+        "an alternate API returns a structured validation error"
+      ],
+      "avoid_when": [
+        "parameters were validated against the endpoint contract"
+      ],
+      "steps": [
+        "Check response status and payload status.",
+        "Correct the parameter format.",
+        "Reissue a bounded request."
+      ],
+      "episodes": [
+        {
+          "episode_id": "2d0c7840-566f-4442-bf88-845456aea524",
+          "recorded_at": "2026-08-10T14:55:59.083402000+00:00",
+          "category": "verification",
+          "result": "failed",
+          "action_taken": "Called an alternate structured endpoint with an assumed date parameter format.",
+          "error_encountered": "The payload reported that the date parameter was invalid despite HTTP success.",
+          "lesson": "HTTP success does not establish that a structured request was accepted.",
+          "prevention": "Validate the application-level status and parameter formats before extracting rows."
+        }
+      ]
+    },
+    {
+      "id": "cd0f8745f5982d717234cef9635f6403667e045fcb8cb5a4a176a4acfff1183f",
+      "name": "Verify fallback response shape",
+      "definition": "Validate a fallback source response before attempting to parse it as tabular data.",
+      "applies_when": [
+        "using a fallback download endpoint"
+      ],
+      "avoid_when": [
+        "a successful response and expected content type are confirmed"
+      ],
+      "steps": [
+        "Check HTTP status.",
+        "Check content type or response prefix.",
+        "Parse only expected payloads."
+      ],
+      "episodes": [
+        {
+          "episode_id": "36b4b3fa-29e1-4c02-987d-210e9db849fe",
+          "recorded_at": "2026-08-10T14:55:59.073562000+00:00",
+          "category": "source-selection",
+          "result": "failed",
+          "action_taken": "Requested a fallback tabular download and passed the response to a table parser.",
+          "error_encountered": "The endpoint returned HTTP 404, causing the parser request to fail.",
+          "lesson": "A plausible fallback URL may no longer provide the expected dataset.",
+          "prevention": "Probe status and response format before invoking the parser."
+        }
+      ]
     }
   ],
   "sync": {
-    "last_observed_at": "2026-08-10T12:52:47.519212000+00:00",
+    "last_observed_at": "2026-08-10T14:55:59.092392000+00:00",
     "status": "reconciled",
     "evidence_ids": [
+      "032a22d0-c29e-436d-abd4-25e5934df17b",
+      "05a3cabf-c446-443d-9138-b62da0bc419c",
+      "1149546b-4994-44ae-b065-3821df5da9ee",
       "118e80d2-5eb9-4864-9f72-13078b766dcd",
+      "1fdc96ad-9995-4e1d-a679-d6abbb37a88c",
+      "2cfb3d9b-9585-4f28-8624-e0c345125133",
+      "2d0c7840-566f-4442-bf88-845456aea524",
       "2e2b11ea-10bf-45fe-8066-abcc99030200",
+      "36b4b3fa-29e1-4c02-987d-210e9db849fe",
+      "37e16971-935b-4563-9f78-e79ca47a2408",
+      "45ca5a87-6fc0-4e0d-8c2b-7da14485cec0",
+      "683a92de-85fd-4712-a97c-f6e95a2d786e",
       "b55d1aa7-fdac-4fa6-ab64-8b0f0d713fa6",
       "c5e544ca-9c32-4771-a37c-07f3d064b0d5",
+      "e4273c2e-78cf-49ff-bca8-991754832cde",
       "f6e883d7-7327-4cdb-b4c8-c716a8d559b6"
     ]
   }

@@ -1,0 +1,29 @@
+{
+  "schema_version": 2,
+  "subagent_name": "yfinance",
+  "episode": {
+    "episode_id": "032a22d0-c29e-436d-abd4-25e5934df17b",
+    "recorded_at": "2026-08-10T14:55:59.092392+00:00",
+    "category": "error-recovery",
+    "procedure": {
+      "name": "Use a validated transparent fallback",
+      "definition": "Complete a deliverable with a separately validated fallback while clearly disclosing the substitution.",
+      "applies_when": [
+        "the requested remote client is unavailable and another public source is accessible"
+      ],
+      "avoid_when": [
+        "the original retrieval succeeds"
+      ],
+      "steps": [
+        "Validate fallback application status.",
+        "Extract the latest returned row.",
+        "Disclose the fallback and limitation in the deliverable."
+      ]
+    },
+    "result": "worked",
+    "action_taken": "Corrected the fallback parameter format, validated the structured response, and generated the requested report.",
+    "error_encountered": "none",
+    "lesson": "A validated fallback can restore task completion when the requested client is rate-limited, provided the substitution is explicit.",
+    "prevention": "State the unavailable method, fallback method, timestamp, and limitation in the deliverable."
+  }
+}

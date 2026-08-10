@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "subagent_name": "yfinance",
+  "episode": {
+    "episode_id": "1fdc96ad-9995-4e1d-a679-d6abbb37a88c",
+    "recorded_at": "2026-08-10T14:55:59.033366+00:00",
+    "category": "source-selection",
+    "procedure": {
+      "name": "Bound retries after source rate limits",
+      "definition": "Avoid assuming a short delay clears a remote rate limit.",
+      "applies_when": [
+        "a remote source has just rate-limited a request"
+      ],
+      "avoid_when": [
+        "the source supplies a retry interval or access is restored"
+      ],
+      "steps": [
+        "Use the provider retry guidance when available.",
+        "After a bounded retry fails, change strategy."
+      ]
+    },
+    "result": "failed",
+    "action_taken": "Retried the same library request after a delay.",
+    "error_encountered": "The retry received the same rate-limit exception.",
+    "lesson": "A delayed retry can remain blocked under a shared or persistent limit.",
+    "prevention": "Limit retries and move to a distinct, documented recovery after failure."
+  }
+}

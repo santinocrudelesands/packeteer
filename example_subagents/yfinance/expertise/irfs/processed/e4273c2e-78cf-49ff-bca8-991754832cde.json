@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "subagent_name": "yfinance",
+  "episode": {
+    "episode_id": "e4273c2e-78cf-49ff-bca8-991754832cde",
+    "recorded_at": "2026-08-10T14:55:59.065196+00:00",
+    "category": "source-selection",
+    "procedure": {
+      "name": "Validate alternate endpoint availability",
+      "definition": "Check a distinct endpoint result before relying on it as a recovery path.",
+      "applies_when": [
+        "switching endpoints after remote-source failures"
+      ],
+      "avoid_when": [
+        "the endpoint response is already validated"
+      ],
+      "steps": [
+        "Make one bounded request.",
+        "Require a successful status and usable payload before adoption."
+      ]
+    },
+    "result": "failed",
+    "action_taken": "Tested an alternate endpoint after the initial direct endpoint was throttled.",
+    "error_encountered": "The alternate endpoint also returned HTTP 429.",
+    "lesson": "Endpoint variation did not restore access in this runtime.",
+    "prevention": "Require a successful response before treating an alternate endpoint as viable."
+  }
+}

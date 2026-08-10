@@ -1,0 +1,29 @@
+{
+  "schema_version": 2,
+  "subagent_name": "yfinance",
+  "episode": {
+    "episode_id": "36b4b3fa-29e1-4c02-987d-210e9db849fe",
+    "recorded_at": "2026-08-10T14:55:59.073562+00:00",
+    "category": "source-selection",
+    "procedure": {
+      "name": "Verify fallback response shape",
+      "definition": "Validate a fallback source response before attempting to parse it as tabular data.",
+      "applies_when": [
+        "using a fallback download endpoint"
+      ],
+      "avoid_when": [
+        "a successful response and expected content type are confirmed"
+      ],
+      "steps": [
+        "Check HTTP status.",
+        "Check content type or response prefix.",
+        "Parse only expected payloads."
+      ]
+    },
+    "result": "failed",
+    "action_taken": "Requested a fallback tabular download and passed the response to a table parser.",
+    "error_encountered": "The endpoint returned HTTP 404, causing the parser request to fail.",
+    "lesson": "A plausible fallback URL may no longer provide the expected dataset.",
+    "prevention": "Probe status and response format before invoking the parser."
+  }
+}

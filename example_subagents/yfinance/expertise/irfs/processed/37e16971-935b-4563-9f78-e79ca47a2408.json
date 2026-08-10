@@ -1,0 +1,29 @@
+{
+  "schema_version": 2,
+  "subagent_name": "yfinance",
+  "episode": {
+    "episode_id": "37e16971-935b-4563-9f78-e79ca47a2408",
+    "recorded_at": "2026-08-10T14:55:59.044163+00:00",
+    "category": "source-selection",
+    "procedure": {
+      "name": "Validate alternate client strategies",
+      "definition": "Do not assume an alternate client authentication or cookie strategy bypasses remote throttling.",
+      "applies_when": [
+        "testing an alternate request strategy after a client failure"
+      ],
+      "avoid_when": [
+        "the strategy was independently verified for the runtime"
+      ],
+      "steps": [
+        "Issue one bounded test.",
+        "Record its result.",
+        "Stop repeating failed strategies."
+      ]
+    },
+    "result": "failed",
+    "action_taken": "Changed the client to its alternate request strategy and retried the history call.",
+    "error_encountered": "The alternate strategy also raised a rate-limit exception.",
+    "lesson": "Changing a client-side strategy does not necessarily change server-side rate limits.",
+    "prevention": "Test alternate strategies once and then select a different source path."
+  }
+}
