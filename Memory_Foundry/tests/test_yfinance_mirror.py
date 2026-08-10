@@ -93,6 +93,11 @@ class YfinanceMirrorTests(unittest.TestCase):
     def test_failed_judgment_hands_off_valid_operational_v3_lesson(self):
         judgment = {
             "score": 10, "result": "fail", "summary": "No requested output was promoted.", "criteria": [],
+            "irfs_feedback": {
+                "error_encountered": "Did not create the requested durable output.",
+                "lesson": "Check that every requested deliverable exists after promotion.",
+                "prevention": "Compare the promoted file list with requested deliverables before completion.",
+            },
         }
         evaluation, _, _ = self.evaluate(judgment)
         self.assertEqual(evaluation["result"], "fail")

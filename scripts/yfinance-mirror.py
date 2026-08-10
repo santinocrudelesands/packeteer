@@ -40,8 +40,8 @@ def atomic_json_new(path, value):
         raise
 
 
-def mirror_lesson(run_id, evaluation_id):
-    """A closed v3 event containing no task or finance facts."""
+def mirror_lesson(run_id, evaluation_id, feedback):
+    """A closed v3 event with mirror-specific operational feedback."""
     return {
         "schema_version": 3,
         "subagent_name": "yfinance",
@@ -62,9 +62,9 @@ def mirror_lesson(run_id, evaluation_id):
             },
             "result": "failed",
             "action_taken": "Evaluated durable promoted output against the original run request.",
-            "error_encountered": "The promoted output did not fulfill the run request.",
-            "lesson": "Durable output should be checked against its originating request before temporary workspace cleanup.",
-            "prevention": "Evaluate each promoted output against its per-run request before considering the run complete.",
+            "error_encountered": feedback["error_encountered"],
+            "lesson": feedback["lesson"],
+            "prevention": feedback["prevention"],
             "provenance": {
                 "source": "mirror",
                 "writer": "yfinance-mirror",
@@ -130,6 +130,12 @@ def run(run_dir, run_id, evaluation_id, manifest_path, prompt_path, outbox):
             or not isinstance(judgment.get("summary"), str)
             or not isinstance(judgment.get("criteria"), list)):
         raise ValueError("mirror Pi returned an invalid quantitative evaluation")
+    feedback = judgment.get("irfs_feedback")
+    if judgment.get("result") == "fail":
+        if (not isinstance(feedback, dict)
+                or set(feedback) != {"error_encountered", "lesson", "prevention"}
+                or not all(isinstance(value, str) and value.strip() for value in feedback.values())):
+            raise ValueError("failed mirror judgment must include specific irfs_feedback")
 
     evaluation = {
         "schema_version": 1,
@@ -145,7 +151,7 @@ def run(run_dir, run_id, evaluation_id, manifest_path, prompt_path, outbox):
     }
     atomic_json_new(run_dir / "evaluations" / f"{evaluation_id}.json", evaluation)
     if evaluation["result"] == "fail":
-        event = mirror_lesson(run_id, evaluation_id)
+        event = mirror_lesson(run_id, evaluation_id, feedback)
         atomic_json_new(Path(outbox) / f"{event['episode']['episode_id']}.json", event)
     return evaluation
 
