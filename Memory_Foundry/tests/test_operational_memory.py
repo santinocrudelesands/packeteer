@@ -394,6 +394,26 @@ class GraphTests(unittest.TestCase):
             self.assertTrue(packet.is_symlink())
             self.assertEqual(packet.resolve().parent, index.resolve().parent)
 
+    def test_resolved_snapshot_stays_coherent_across_generation_switch(self):
+        graph = MemoryGraph()
+        watcher.write_episode(graph, "agent-a", EPISODE)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _, packet = make_agent(root, "agent-a")
+            monitor.reconcile_once(graph, root)
+            snapshot = monitor.resolve_packet_snapshot(packet.parent)
+            old_packet = json.loads((snapshot / "packet.json").read_text())
+
+            second = {**EPISODE, "episode_id": "123e4567-e89b-12d3-a456-426614174001"}
+            watcher.write_episode(graph, "agent-a", second)
+            monitor.reconcile_once(graph, root)
+
+            old_index = json.loads((snapshot / "packet-index.json").read_text())
+            self.assertNotEqual(snapshot, monitor.resolve_packet_snapshot(packet.parent))
+            self.assertEqual(old_packet["sync"]["evidence_ids"], [EPISODE["episode_id"]])
+            self.assertEqual(old_index["procedures"][0]["episode_count"], 1)
+            self.assertEqual(old_packet["procedures"][0]["id"], old_index["procedures"][0]["id"])
+
     def test_packet_pair_stays_on_old_generation_when_switch_fails(self):
         graph = MemoryGraph()
         watcher.write_episode(graph, "agent-a", EPISODE)

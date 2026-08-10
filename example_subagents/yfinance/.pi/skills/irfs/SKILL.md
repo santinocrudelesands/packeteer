@@ -7,7 +7,7 @@ description: Commits specific operational lessons as immutable IRFS outbox event
 
 At the end of the one-prompt session, write each reusable operational lesson as a separate committed event in `expertise/irfs/outbox/`, then exit. The outbox is write-only: do not read it or depend on prior events. The host owns validation, `processed/` archives, `rejected/` reports, ingestion, and packet reconciliation. `IRFS.json` is legacy-only; do not write it for new sessions.
 
-`expertise/packet/packet-index.json` is the compact startup summary. Use it to identify relevant procedure IDs, then read `expertise/packet/packet.json` for detailed guidance when useful. Both files are read-only; never modify, replace, truncate, or delete them.
+The extension injects the compact index from one resolved immutable packet snapshot. Use it to identify relevant procedure IDs, then read only the exact packet path provided by the extension for detailed guidance when useful. Snapshot files are read-only; never modify, replace, truncate, or delete them.
 
 Never persist financial facts, findings, prices, metrics, forecasts, valuations, theses, recommendations, prior research reports, source contents, entity-specific observations, or conclusions. If there are no reusable operational lessons, create no event file.
 
@@ -15,7 +15,7 @@ Never persist financial facts, findings, prices, metrics, forecasts, valuations,
 
 Review the entire session and keep an explicit running count of operational errors: failed commands, incorrect assumptions, malformed data, broken code, tool failures, recoveries, and verification failures. At session end, report the final error count in the response.
 
-Record every meaningful error and recovery in IRFS, including repeated errors when they reveal a separate occurrence or consequence. Do not silently collapse the task history into a success summary. One episode should correspond to one error or recovery; never combine unrelated errors. Routine successes do not need episodes unless they establish a materially new operational rule. Before writing, compare candidates with `expertise/packet/packet.json`, but do not omit a real task error merely because a similar procedure already exists. If no operational error occurred, create no event file.
+Record every meaningful error and recovery in IRFS, including repeated errors when they reveal a separate occurrence or consequence. Do not silently collapse the task history into a success summary. One episode should correspond to one error or recovery; never combine unrelated errors. Routine successes do not need episodes unless they establish a materially new operational rule. Before writing, compare candidates with the exact immutable packet path provided by the extension, but do not omit a real task error merely because a similar procedure already exists. If no operational error occurred, create no event file.
 
 Each episode must include concrete, subject-independent details:
 

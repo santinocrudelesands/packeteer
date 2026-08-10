@@ -352,6 +352,11 @@ def archive_outbox(agent, root, ingested):
     return archived
 
 
+def resolve_packet_snapshot(directory):
+    """Resolve the current immutable generation once before reading either file."""
+    return (Path(directory) / ".current").resolve(strict=True)
+
+
 def publish_packet_snapshot(directory, agent, data):
     """Publish the packet pair through one atomically switched generation link."""
     directory = Path(directory)
@@ -384,12 +389,16 @@ def publish_packet_snapshot(directory, agent, data):
         expected_links = (os.readlink(packet) == ".current/packet.json" if packet.is_symlink() else False,
                           os.readlink(index) == ".current/packet-index.json" if index.is_symlink() else False)
         if expected_links != (True, True):
-            validate_packet(packet, agent)
+            old_data = validate_packet(packet, agent)
             validate_packet_index(index, agent)
             migration = generations / f"migration-{uuid.uuid4()}"
             migration.mkdir()
             (migration / "packet.json").write_bytes(packet.read_bytes())
-            (migration / "packet-index.json").write_bytes(index.read_bytes())
+            # The legacy names were never a coherent-pair contract. Derive the
+            # migrated index from the validated packet rather than preserving a
+            # pair that may already have crossed generations.
+            (migration / "packet-index.json").write_text(
+                json.dumps(packet_index_from_packet(old_data), indent=2) + "\n", encoding="utf-8")
             current_tmp = directory / f".current.{uuid.uuid4()}.tmp"
             current_tmp.symlink_to(migration.relative_to(directory))
             os.replace(current_tmp, current)

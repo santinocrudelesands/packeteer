@@ -15,6 +15,7 @@ for required in \
   "$TEMPLATE/expertise/irfs/outbox" \
   "$TEMPLATE/expertise/irfs/processed" \
   "$TEMPLATE/expertise/irfs/rejected" \
+  "$TEMPLATE/expertise/packet/.current" \
   "$TEMPLATE/expertise/packet/packet.json" \
   "$TEMPLATE/expertise/packet/packet-index.json"; do
   [[ -e "$required" ]] || {
@@ -22,6 +23,23 @@ for required in \
     exit 2
   }
 done
+# Pin one immutable packet generation before copying anything. The legacy
+# packet.json and packet-index.json names remain available, but are not a
+# coherent-pair interface when opened independently.
+PACKET_SNAPSHOT="$(python3 - "$TEMPLATE/expertise/packet" <<'PY'
+import sys
+from pathlib import Path
+
+directory = Path(sys.argv[1]).resolve()
+snapshot = (directory / ".current").resolve(strict=True)
+if snapshot.parent != directory / ".packet-generations":
+    raise SystemExit(f"Invalid packet snapshot target: {snapshot}")
+for name in ("packet.json", "packet-index.json"):
+    if not (snapshot / name).is_file():
+        raise SystemExit(f"Incomplete packet snapshot: {snapshot / name}")
+print(snapshot)
+PY
+)"
 shift
 # Preserve the exact argument vector passed to the primary Pi agent. Shell
 # arguments cannot contain NUL, so a JSON string array is lossless here.
@@ -67,6 +85,13 @@ rsync -a \
   --exclude='expertise/irfs/processed/***' \
   --exclude='expertise/irfs/rejected/***' \
   "$TEMPLATE/" "$WORKSPACE/"
+# rsync may overlap a host publication, so replace its copied selector with
+# the generation pinned above. That generation is immutable and retained.
+mkdir -p "$WORKSPACE/expertise/packet"
+rm -f "$WORKSPACE/expertise/packet/.current"
+rm -rf "$WORKSPACE/expertise/packet/.session-snapshot"
+cp -a "$PACKET_SNAPSHOT" "$WORKSPACE/expertise/packet/.session-snapshot"
+ln -s .session-snapshot "$WORKSPACE/expertise/packet/.current"
 mkdir -p \
   "$WORKSPACE/expertise/irfs/outbox" \
   "$WORKSPACE/expertise/irfs/processed" \

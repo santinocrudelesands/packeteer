@@ -23,7 +23,9 @@ The graph contains only:
 (:Agent)-[:RECORDED]->(:OperationalEpisode)-[:OBSERVED_PROCEDURE]->(:Procedure)
 ```
 
-Packets are emitted as schema version 3 and retain episode provenance as part of the complete canonical operational evidence. The packet validator also accepts existing schema version 2 packets during migration. Each reusable procedure is a packet section with an `episodes` array containing the complete operational evidence for every episode that observed that procedure. Procedure sections are deduplicated; episode evidence is not. Reconciliation also writes `packet-index.json`, a compact JSON projection containing procedure summaries for startup progressive disclosure; it is derived from `packet.json` and is not a second source of truth.
+Packets are emitted as schema version 3 and retain episode provenance as part of the complete canonical operational evidence. The packet validator also accepts existing schema version 2 packets during migration. Each reusable procedure is a packet section with an `episodes` array containing the complete operational evidence for every episode that observed that procedure. Procedure sections are deduplicated; episode evidence is not. Reconciliation writes each packet and its derived compact `packet-index.json` into one immutable `.packet-generations/<id>/` directory, then atomically switches `.current`.
+
+Coherent readers must resolve `expertise/packet/.current` **once** and open both files beneath that resolved immutable directory. Resolving `.current` separately for each file can cross a publication. The top-level `packet.json` and `packet-index.json` symlinks remain compatibility names for consumers that need only one file; independently opening both legacy names is not a coherent-pair interface. Old generations are retained for readers that already resolved one. The launcher and packet-index extension pin one generation per session.
 
 `Agent` and `OperationalEpisode` use `group_id=operational-memory-<agent>`. `Procedure` is a shared allowlisted catalog node and has no `group_id`. Ingestion uses unique constraints for `Agent.slug`, `OperationalEpisode.episode_id`, and `Procedure.procedure_key`, plus `MERGE` for both relationships. Repeated ingestion is idempotent, and an episode ID already owned by another agent is rejected.
 
@@ -43,7 +45,7 @@ There is no inference, model call, extraction, or snapshot dependency in either 
 
 ## Reconciliation and migration
 
-After packet and index files are validated and atomically replaced, reconciliation compares each source episode’s complete canonical digest with graph evidence. Only exact matches move from `outbox/` to immutable `processed/`. Invalid, conflicting, failed, or merely queued files remain untouched.
+After a complete packet generation is validated and atomically published through `.current`, reconciliation compares each source episode’s complete canonical digest with graph evidence. Only exact matches move from `outbox/` to immutable `processed/`. Invalid, conflicting, failed, or merely queued files remain untouched.
 
 `IRFS.json` remains a supported legacy source. The watcher validates and queues each legacy array entry independently, so one invalid entry does not hide valid siblings. Reconciliation removes only independently valid entries whose complete content is confirmed in Neo4j; invalid and unprocessed entries remain in the legacy file. New agents and sessions must use the outbox protocol. No bulk migration is required: start the updated watcher and reconciler and let them drain existing legacy entries safely.
 
@@ -73,4 +75,4 @@ python3 -m unittest discover -s Memory_Foundry/tests -v
 
 ## Rollback
 
-Stop the watcher and monitor, then restore the prior code, dependencies, and data source. The deterministic labels and relationships can be retained for migration or removed explicitly after backup. `packet.json` remains a normal file and can be restored independently. Do not delete Neo4j data as part of an application rollback unless a verified backup exists.
+Stop the watcher and monitor, then restore the prior code, dependencies, and data source. The deterministic labels and relationships can be retained for migration or removed explicitly after backup. The legacy packet names can be restored independently, but pair consumers must restore or publish one complete generation and point `.current` to it. Do not delete Neo4j data as part of an application rollback unless a verified backup exists.

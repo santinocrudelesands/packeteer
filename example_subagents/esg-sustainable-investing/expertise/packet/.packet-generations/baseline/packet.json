@@ -1,0 +1,11 @@
+{
+  "schema_version": 3,
+  "subagent_name": "esg-sustainable-investing",
+  "memory_policy": "operational-only",
+  "procedures": [],
+  "sync": {
+    "last_observed_at": null,
+    "status": "unchanged",
+    "evidence_ids": []
+  }
+}

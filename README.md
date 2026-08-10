@@ -9,4 +9,4 @@ scripts/research-agent.sh    launch one research agent
 scripts/packeteer-reconcile.sh  launch ingestion and packet reconciliation
 ```
 
-Operational memory follows `outbox/<episode_id>.json -> per-event validation -> SQLite queue -> Agent/OperationalEpisode/Procedure graph -> packet.json + packet-index.json`. Agents atomically rename complete temporary files into the outbox and fsync its directory; reconciliation archives only graph-confirmed events. Legacy `IRFS.json` remains safely supported during migration. See [example_subagents/README.md](example_subagents/README.md) and [Memory_Foundry/README.md](Memory_Foundry/README.md).
+Operational memory follows `outbox/<episode_id>.json -> per-event validation -> SQLite queue -> Agent/OperationalEpisode/Procedure graph -> one immutable packet generation selected by .current`. Agents atomically rename complete temporary files into the outbox and fsync its directory; reconciliation archives only graph-confirmed events. Legacy `IRFS.json` remains safely supported during migration. See [example_subagents/README.md](example_subagents/README.md) and [Memory_Foundry/README.md](Memory_Foundry/README.md).
