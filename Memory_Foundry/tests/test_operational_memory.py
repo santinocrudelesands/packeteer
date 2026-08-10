@@ -33,6 +33,13 @@ EPISODE = {
 }
 FORBIDDEN = {"ticker", "company", "price", "valuation", "thesis", "recommendation", "forecast",
              "source_text", "financial_metric"}
+MIRROR_PROVENANCE = {
+    "source": "mirror",
+    "writer": "agent-a-mirror",
+    "run_id": "123e4567-e89b-12d3-a456-426614174010",
+    "evaluation_id": "123e4567-e89b-12d3-a456-426614174011",
+}
+MIRROR_EPISODE = {**EPISODE, "provenance": MIRROR_PROVENANCE}
 
 
 def make_agent(root, name, episodes=None):
@@ -52,7 +59,8 @@ def make_agent(root, name, episodes=None):
 
 def write_event(root, agent, episode=EPISODE, suffix=".json"):
     path = root / agent / "expertise" / "irfs" / "outbox" / f"{episode['episode_id']}{suffix}"
-    path.write_text(json.dumps({"schema_version": 2, "subagent_name": agent, "episode": episode}))
+    schema_version = 3 if "provenance" in episode else 2
+    path.write_text(json.dumps({"schema_version": schema_version, "subagent_name": agent, "episode": episode}))
     return path
 
 
@@ -96,7 +104,7 @@ class MemorySession:
             }
             if not existing:
                 self.graph.episodes[episode_id] = {
-                    key: params[key] for key in ("episode_id", "agent_slug", "group_id", "content_digest", "category", "result", "action_taken", "error_encountered", "lesson", "prevention", "recorded_at")
+                    key: params[key] for key in ("episode_id", "agent_slug", "group_id", "content_digest", "category", "result", "action_taken", "error_encountered", "lesson", "prevention", "provenance_source", "provenance_writer", "provenance_run_id", "provenance_evaluation_id", "recorded_at")
                 }
             key = params["procedure_key"]
             self.graph.procedures[key] = {
@@ -211,6 +219,19 @@ class OutboxTests(unittest.TestCase):
             self.assertEqual(rejection["field"], "category")
             self.assertIn("invalid operational category", rejection["reason"])
             self.assertTrue(invalid.exists())
+
+    def test_v3_mirror_event_requires_valid_closed_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            make_agent(root, "agent-a")
+            event = write_event(root, "agent-a", MIRROR_EPISODE)
+            validated = watcher.validate_event(event, root)
+            self.assertEqual(validated["episode"]["provenance"], MIRROR_PROVENANCE)
+            bad = copy.deepcopy(MIRROR_EPISODE)
+            bad["provenance"]["evaluation_id"] = None
+            invalid = write_event(root, "agent-a", bad)
+            with self.assertRaisesRegex(ValueError, "evaluation_id"):
+                watcher.validate_event(invalid, root)
 
     def test_duplicate_event_is_sqlite_idempotent(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -369,7 +390,18 @@ class GraphTests(unittest.TestCase):
             index_data = monitor.validate_packet_index(index, "agent-a")
             self.assertEqual(index_data["procedures"][0]["id"], data["procedures"][0]["id"])
             self.assertEqual(index_data["procedures"][0]["episode_count"], 2)
-            self.assertEqual(monitor.validate_packet(packet, "agent-a")["schema_version"], 2)
+            self.assertEqual(monitor.validate_packet(packet, "agent-a")["schema_version"], 3)
+
+    def test_mirror_provenance_survives_graph_and_packet_reconciliation(self):
+        graph = MemoryGraph()
+        watcher.write_episode(graph, "agent-a", MIRROR_EPISODE)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _, packet = make_agent(root, "agent-a")
+            monitor.reconcile_once(graph, root)
+            episode = json.loads(packet.read_text())["procedures"][0]["episodes"][0]
+            self.assertEqual(episode["provenance"], MIRROR_PROVENANCE)
+            self.assertEqual(monitor.validate_packet(packet, "agent-a")["schema_version"], 3)
 
     def test_packet_generation_has_no_graphiti_or_model_dependency(self):
         graph = MemoryGraph()

@@ -27,6 +27,8 @@ EPISODE_KEYS = {
     "episode_id", "recorded_at", "category", "result", "action_taken", "error_encountered",
     "lesson", "prevention",
 }
+V3_EPISODE_KEYS = EPISODE_KEYS | {"provenance"}
+PROVENANCE_KEYS = {"source", "writer", "run_id", "evaluation_id"}
 SYNC_KEYS = {"last_observed_at", "status", "evidence_ids"}
 
 PACKET_QUERY = """
@@ -39,7 +41,9 @@ RETURN e.episode_id AS episode_id, e[$content_digest_property] AS content_digest
        e.category AS category, e.result AS result,
        e.recorded_at AS recorded_at, e.action_taken AS action_taken,
        e.error_encountered AS error_encountered, e.lesson AS lesson,
-       e.prevention AS prevention, p.name AS procedure_name,
+       e.prevention AS prevention, e.provenance_source AS provenance_source,
+       e.provenance_writer AS provenance_writer, e.provenance_run_id AS provenance_run_id,
+       e.provenance_evaluation_id AS provenance_evaluation_id, p.name AS procedure_name,
        p.definition AS procedure_definition, p.applies_when AS procedure_applies_when,
        p.avoid_when AS procedure_avoid_when, p.steps AS procedure_steps
 ORDER BY e.recorded_at, e.episode_id
@@ -114,8 +118,9 @@ def validate_packet(path, agent):
     from watcher import CATEGORIES, RESULTS, valid_procedure, valid_uuid
 
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or set(data) != PACKET_KEYS or data.get("schema_version") != 2:
-        raise ValueError("packet must use the closed operational schema")
+    packet_version = data.get("schema_version") if isinstance(data, dict) else None
+    if not isinstance(data, dict) or set(data) != PACKET_KEYS or packet_version not in {2, 3}:
+        raise ValueError("packet must use the closed operational schema version 2 or 3")
     if data.get("subagent_name") != agent or data.get("memory_policy") != "operational-only":
         raise ValueError("packet identity or memory policy mismatch")
     if not isinstance(data.get("procedures"), list) or not isinstance(data.get("sync"), dict) or set(data["sync"]) != SYNC_KEYS:
@@ -144,8 +149,14 @@ def validate_packet(path, agent):
         if not isinstance(item["episodes"], list) or not item["episodes"]:
             raise ValueError("each packet procedure must have episode evidence")
         for episode in item["episodes"]:
-            if not isinstance(episode, dict) or set(episode) != EPISODE_KEYS:
+            if not isinstance(episode, dict) or (set(episode) != EPISODE_KEYS and set(episode) != V3_EPISODE_KEYS):
                 raise ValueError("invalid packet episode evidence shape")
+            is_v3_episode = set(episode) == V3_EPISODE_KEYS
+            if packet_version == 2 and is_v3_episode:
+                raise ValueError("packet version 2 cannot include provenance")
+            if is_v3_episode:
+                from watcher import validate_provenance
+                validate_provenance(episode["provenance"])
             if not valid_uuid(episode["episode_id"]):
                 raise ValueError("packet episode_id must be a UUID")
             if episode["episode_id"] in seen_episode_ids:
@@ -198,6 +209,12 @@ def packet_from_rows(agent, rows):
             "error_encountered": row["error_encountered"],
             "lesson": row["lesson"],
             "prevention": row["prevention"],
+            **({"provenance": {
+                "source": row["provenance_source"],
+                "writer": row["provenance_writer"],
+                "run_id": row["provenance_run_id"],
+                "evaluation_id": row["provenance_evaluation_id"],
+            }} if row.get("provenance_source") is not None else {}),
         })
         observed.append(_timestamp(row["recorded_at"]))
     items = sorted(procedures.values(), key=lambda item: (item["name"], item["definition"]))
@@ -207,7 +224,7 @@ def packet_from_rows(agent, rows):
         episode["episode_id"] for item in items for episode in item["episodes"]
     )
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "subagent_name": agent,
         "memory_policy": "operational-only",
         "procedures": items,

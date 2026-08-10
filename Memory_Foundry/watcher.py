@@ -34,6 +34,8 @@ EPISODE_KEYS = {
     "episode_id", "recorded_at", "category", "procedure", "result",
     "action_taken", "error_encountered", "lesson", "prevention",
 }
+PROVENANCE_KEYS = {"source", "writer", "run_id", "evaluation_id"}
+V3_EPISODE_KEYS = EPISODE_KEYS | {"provenance"}
 OPERATIONAL_TEXT_FIELDS = ("action_taken", "error_encountered", "lesson", "prevention")
 FORBIDDEN_MEMORY_TERMS = re.compile(
     r"(?i)\b(?:ticker|company|stock|share|price|valuation|forecast|revenue|earnings|profit|"
@@ -148,9 +150,37 @@ def _plain_string(value, field, maximum=1000):
     return value.strip()
 
 
-def validate_episode(episode):
-    if not isinstance(episode, dict) or set(episode) != EPISODE_KEYS:
-        raise EpisodeValidationError("each episode must use the closed operational episode schema", "episode")
+def validate_provenance(value):
+    """Validate source attribution carried by v3 operational episodes."""
+    if not isinstance(value, dict) or set(value) != PROVENANCE_KEYS:
+        raise EpisodeValidationError("provenance must use the closed provenance schema", "provenance")
+    source = value.get("source")
+    if source not in {"subagent", "mirror"}:
+        raise EpisodeValidationError("provenance.source must be subagent or mirror", "provenance.source")
+    writer = _plain_string(value.get("writer"), "provenance.writer", 200)
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", writer):
+        raise EpisodeValidationError("provenance.writer must be a lowercase agent slug", "provenance.writer")
+    if not valid_uuid(value.get("run_id")):
+        raise EpisodeValidationError("provenance.run_id must be a UUID", "provenance.run_id")
+    evaluation_id = value.get("evaluation_id")
+    if source == "mirror":
+        if not valid_uuid(evaluation_id):
+            raise EpisodeValidationError("mirror provenance.evaluation_id must be a UUID", "provenance.evaluation_id")
+    elif evaluation_id is not None:
+        raise EpisodeValidationError("subagent provenance.evaluation_id must be null", "provenance.evaluation_id")
+    return value
+
+
+def validate_episode(episode, schema_version=None):
+    if not isinstance(episode, dict) or (set(episode) != EPISODE_KEYS and set(episode) != V3_EPISODE_KEYS):
+        raise EpisodeValidationError("each episode must use a closed operational episode schema", "episode")
+    is_v3 = set(episode) == V3_EPISODE_KEYS
+    if schema_version == 2 and is_v3:
+        raise EpisodeValidationError("schema version 2 events cannot include provenance", "episode.provenance")
+    if schema_version == 3 and not is_v3:
+        raise EpisodeValidationError("schema version 3 events require provenance", "episode.provenance")
+    if is_v3:
+        validate_provenance(episode["provenance"])
     episode_id = _plain_string(episode["episode_id"], "episode_id", 36)
     if not valid_uuid(episode_id):
         raise EpisodeValidationError("episode_id must be a UUID", "episode_id")
@@ -186,11 +216,12 @@ def validate_event(path, root=AGENTS_ROOT):
     agent = agent_from_event_path(path, root)
     with Path(path).open(encoding="utf-8") as file:
         data = json.load(file)
-    if not isinstance(data, dict) or set(data) != EVENT_KEYS or data.get("schema_version") != 2:
-        raise EpisodeValidationError("event must use operational outbox schema version 2", "$")
+    schema_version = data.get("schema_version") if isinstance(data, dict) else None
+    if not isinstance(data, dict) or set(data) != EVENT_KEYS or schema_version not in {2, 3}:
+        raise EpisodeValidationError("event must use operational outbox schema version 2 or 3", "$")
     if data.get("subagent_name") != agent:
         raise EpisodeValidationError(f"subagent_name must match containing directory: {agent}", "subagent_name")
-    episode = validate_episode(data.get("episode"))
+    episode = validate_episode(data.get("episode"), schema_version=schema_version)
     if Path(path).name != episode["episode_id"] + ".json":
         raise EpisodeValidationError("committed filename must be <episode_id>.json", "episode_id")
     return data
@@ -254,6 +285,10 @@ ON CREATE SET e.agent_slug = $agent_slug,
               e.error_encountered = $error_encountered,
               e.lesson = $lesson,
               e.prevention = $prevention,
+              e.provenance_source = $provenance_source,
+              e.provenance_writer = $provenance_writer,
+              e.provenance_run_id = $provenance_run_id,
+              e.provenance_evaluation_id = $provenance_evaluation_id,
               e.recorded_at = datetime($recorded_at)
 WITH a, e
 WHERE e.agent_slug = $agent_slug AND e.group_id = $group_id
@@ -303,6 +338,10 @@ def write_episode(driver, agent, episode):
         "error_encountered": episode["error_encountered"],
         "lesson": episode["lesson"],
         "prevention": episode["prevention"],
+        "provenance_source": episode.get("provenance", {}).get("source"),
+        "provenance_writer": episode.get("provenance", {}).get("writer"),
+        "provenance_run_id": episode.get("provenance", {}).get("run_id"),
+        "provenance_evaluation_id": episode.get("provenance", {}).get("evaluation_id"),
         "recorded_at": episode["recorded_at"],
         "procedure_key": procedure_key(episode["procedure"]),
         "procedure_name": episode["procedure"]["name"],
