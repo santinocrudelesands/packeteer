@@ -17,7 +17,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GONDOLIN = ROOT / "example_subagents/yfinance/.pi/extensions/gondolin"
+MIRROR_TEMPLATE = ROOT / "example_subagents/mirrors/yfinance-mirror"
 EVIDENCE_DIRECTORY = "/workspace/expertise/packet/evidence"
+DEFAULT_TIMEOUT_SECONDS = 300
 
 
 def atomic_json_new(path, value):
@@ -149,15 +151,17 @@ def validate_judgment(judgment):
     return judgment
 
 
-def run(run_dir, run_id, evaluation_id, manifest_path, prompt_path, outbox):
+def run(run_dir, run_id, evaluation_id, manifest_path, outbox, timeout=DEFAULT_TIMEOUT_SECONDS):
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("mirror timeout must be a finite number greater than zero")
     evaluation_dir = Path(run_dir).resolve() / "evaluations"
     evaluation_dir.mkdir(parents=True, exist_ok=True)
     with (evaluation_dir / f".{evaluation_id}.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return _run(run_dir, run_id, evaluation_id, manifest_path, prompt_path, outbox)
+        return _run(run_dir, run_id, evaluation_id, manifest_path, outbox, timeout)
 
 
-def _run(run_dir, run_id, evaluation_id, manifest_path, prompt_path, outbox):
+def _run(run_dir, run_id, evaluation_id, manifest_path, outbox, timeout):
     for value, name in ((run_id, "run_id"), (evaluation_id, "evaluation_id")):
         if str(uuid.UUID(value)) != value.lower():
             raise ValueError(f"{name} must be a UUID")
@@ -185,19 +189,25 @@ def _run(run_dir, run_id, evaluation_id, manifest_path, prompt_path, outbox):
     runtime.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="yfinance-mirror.", dir=runtime) as temporary:
         workspace = Path(temporary) / "example_subagents/yfinance-mirror"
+        shutil.copytree(MIRROR_TEMPLATE, workspace)
         evidence = workspace / "expertise/packet/evidence"
         (workspace / "expertise/irfs").mkdir(parents=True)
         evidence.mkdir(parents=True)
+        # Gondolin resolves /output from this exact runtime workspace layout.
+        (Path(temporary) / "database/yfinance-mirror").mkdir(parents=True)
         for source, relative in sources:
             destination = evidence / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination)
-        completed = subprocess.run([
-            "pi", "--print", "--mode", os.environ.get("PI_MODE", "text"), "--no-session",
-            "--name", "yfinance-mirror", "--no-extensions", "--no-context-files", "--no-skills",
-            "--extension", str(GONDOLIN), "--append-system-prompt", str(Path(prompt_path).resolve()),
-            json.dumps(task, ensure_ascii=False),
-        ], cwd=workspace, text=True, capture_output=True)
+        try:
+            completed = subprocess.run([
+                "pi", "--print", "--mode", os.environ.get("PI_MODE", "text"), "--no-session",
+                "--name", "yfinance-mirror", "--no-extensions", "--no-context-files", "--no-skills",
+                "--extension", str(GONDOLIN), "--append-system-prompt",
+                str(workspace / ".pi/agents/mirror-system.md"), json.dumps(task, ensure_ascii=False),
+            ], cwd=workspace, text=True, capture_output=True, timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            raise RuntimeError(f"mirror Pi timed out after {timeout:g} seconds") from error
     if completed.returncode:
         raise RuntimeError(f"mirror Pi exited {completed.returncode}: {completed.stderr.strip()}")
     judgment = validate_judgment(json.loads(completed.stdout))
@@ -222,10 +232,12 @@ def main(argv=None):
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--evaluation-id", required=True)
     parser.add_argument("--manifest", required=True, type=Path)
-    parser.add_argument("--prompt", default=ROOT / "example_subagents/yfinance/.pi/agents/mirror-system.md", type=Path)
     parser.add_argument("--outbox", default=ROOT / "example_subagents/yfinance/expertise/irfs/outbox", type=Path)
+    parser.add_argument("--timeout", type=float,
+                        default=float(os.environ.get("YFINANCE_MIRROR_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS)),
+                        help="maximum mirror Pi runtime in seconds")
     args = parser.parse_args(argv)
-    result = run(args.run_dir, args.run_id, args.evaluation_id, args.manifest, args.prompt, args.outbox)
+    result = run(args.run_dir, args.run_id, args.evaluation_id, args.manifest, args.outbox, args.timeout)
     print(json.dumps({"evaluation_id": result["evaluation_id"], "result": result["result"]}))
 
 

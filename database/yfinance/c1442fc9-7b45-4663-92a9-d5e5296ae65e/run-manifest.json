@@ -1,0 +1,26 @@
+{
+  "agent": "yfinance",
+  "evaluation_id": "1cd10681-c2a6-44b5-b800-c8a7be3f7b7b",
+  "output": {
+    "directory": "database/yfinance/c1442fc9-7b45-4663-92a9-d5e5296ae65e",
+    "evaluation": "evaluations/1cd10681-c2a6-44b5-b800-c8a7be3f7b7b.json",
+    "promoted_files": [
+      {
+        "path": "flow-verification.md",
+        "sha256": "568884519ec8ed886fb319c74bf89236cd8dab3efa55b672887073dbaacd0e68",
+        "size_bytes": 355,
+        "type": "file"
+      }
+    ]
+  },
+  "primary_exit_status": 0,
+  "promoted_at": "2026-08-10T17:11:24.624350+00:00",
+  "request": {
+    "argv": [
+      "Perform a controlled Packeteer flow verification. First, deliberately run the harmless command `python3 /workspace/fixtures/not-present.py`, observe its expected file-not-found failure, then recover. Create `/output/flow-verification.md` containing: (1) that the deliberate command failed as expected, (2) the recovery action, (3) the output filename, and (4) a statement that no market/company research was performed. Before exiting, follow the IRFS skill: write exactly one valid operational IRFS event about this distinct failed-command-and-recovery incident using the required atomic outbox protocol. Do not write task facts to IRFS. Return a compact completion report and exit."
+    ],
+    "representation": "argv"
+  },
+  "run_id": "c1442fc9-7b45-4663-92a9-d5e5296ae65e",
+  "schema_version": 1
+}

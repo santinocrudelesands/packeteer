@@ -1,0 +1,29 @@
+{
+  "schema_version": 2,
+  "subagent_name": "yfinance",
+  "episode": {
+    "episode_id": "e2dc36e7-d928-47f5-9292-8eed0cf822b0",
+    "recorded_at": "2026-08-10T17:11:16.353430+00:00",
+    "category": "error-recovery",
+    "procedure": {
+      "name": "Complete deliberate missing-file command checks",
+      "definition": "Records a required missing-file command failure once and continues with independent work.",
+      "applies_when": [
+        "a controlled workflow explicitly requires a command expected to fail because its target file is absent"
+      ],
+      "avoid_when": [
+        "the target file is expected to exist and successful execution is required"
+      ],
+      "steps": [
+        "Run the specified command once.",
+        "Capture the failure and exit status as the controlled incident.",
+        "Do not retry the missing-file command; complete and verify independent deliverables."
+      ]
+    },
+    "result": "mixed",
+    "action_taken": "Ran the required Python command once, then created and verified the independent output artifact.",
+    "error_encountered": "`python3 /workspace/fixtures/not-present.py` failed with [Errno 2] No such file or directory and exited with code 2.",
+    "lesson": "A deliberately missing-file command should be executed once, recorded as an expected operational failure, and followed by the independent requested work.",
+    "prevention": "For controlled missing-file checks, capture the one failure and exit status, avoid retries, and verify the independent deliverable before completion."
+  }
+}

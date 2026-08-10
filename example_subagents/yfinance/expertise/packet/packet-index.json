@@ -28,6 +28,18 @@
       "episode_count": 1
     },
     {
+      "id": "1107ecbc0bf544350455c4a18ef22dc9b1240cbc2ae9712cadb517c97dace52e",
+      "name": "Complete deliberate missing-file command checks",
+      "summary": "Records a required missing-file command failure once and continues with independent work.",
+      "applies_when": [
+        "a controlled workflow explicitly requires a command expected to fail because its target file is absent"
+      ],
+      "avoid_when": [
+        "the target file is expected to exist and successful execution is required"
+      ],
+      "episode_count": 1
+    },
+    {
       "id": "19f2f4a3124b1425510c2ab44f7a651dbd2e676fcce85d02f750c0060e56545e",
       "name": "Confirm tool availability before dependent checks",
       "summary": "Avoids treating an unavailable command as a completed workspace status check.",
@@ -222,11 +234,11 @@
       "avoid_when": [
         "no durable deliverable was requested"
       ],
-      "episode_count": 1
+      "episode_count": 3
     }
   ],
   "sync": {
-    "last_observed_at": "2026-08-10T15:43:01.923576000+00:00",
+    "last_observed_at": "2026-08-10T17:40:24.470473000+00:00",
     "status": "reconciled",
     "evidence_ids": [
       "032a22d0-c29e-436d-abd4-25e5934df17b",
@@ -243,9 +255,12 @@
       "45ca5a87-6fc0-4e0d-8c2b-7da14485cec0",
       "463379af-97ae-4620-b07e-609aa6f37033",
       "683a92de-85fd-4712-a97c-f6e95a2d786e",
+      "8242c4f9-29aa-5575-9973-550c655e690f",
       "b55d1aa7-fdac-4fa6-ab64-8b0f0d713fa6",
       "c5e544ca-9c32-4771-a37c-07f3d064b0d5",
+      "e2dc36e7-d928-47f5-9292-8eed0cf822b0",
       "e4273c2e-78cf-49ff-bca8-991754832cde",
+      "ea220a82-e07b-5347-b36d-f980afe177f2",
       "f6e883d7-7327-4cdb-b4c8-c716a8d559b6"
     ]
   }

@@ -17,7 +17,6 @@ import watcher
 spec = importlib.util.spec_from_file_location("yfinance_mirror", ROOT / "scripts" / "yfinance-mirror.py")
 mirror = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mirror)
-PROMPT = ROOT / "example_subagents" / "yfinance" / ".pi" / "agents" / "mirror-system.md"
 
 
 class YfinanceMirrorTests(unittest.TestCase):
@@ -72,12 +71,14 @@ class YfinanceMirrorTests(unittest.TestCase):
                 "workspace": workspace,
                 "task": task,
                 "evidence_files": sorted(str(path.relative_to(evidence)) for path in evidence.rglob("*") if path.is_file()),
+                "output_mount_exists": (workspace.parents[1] / "database/yfinance-mirror").is_dir(),
+                "template_readme": (workspace / "README.md").read_text(),
             })
             return completed
 
         with mock.patch.object(mirror.subprocess, "run", side_effect=isolated_invoke) as invoke:
             evaluation = mirror.run(
-                self.run, self.run_id, self.evaluation_id, self.manifest, PROMPT, self.outbox,
+                self.run, self.run_id, self.evaluation_id, self.manifest, self.outbox,
             )
         return evaluation, invoke, observed
 
@@ -96,9 +97,14 @@ class YfinanceMirrorTests(unittest.TestCase):
         self.assertIn(ROOT / ".runtime", observed["workspace"].parents)
         self.assertEqual(observed["evidence_files"], ["analysis.txt"])
         self.assertEqual(args[args.index("--extension") + 1], str(mirror.GONDOLIN))
+        prompt = Path(args[args.index("--append-system-prompt") + 1])
+        self.assertEqual(prompt, observed["workspace"] / ".pi/agents/mirror-system.md")
+        self.assertIn("Permanent configuration", observed["template_readme"])
+        self.assertTrue(observed["output_mount_exists"])
         self.assertIn("--no-extensions", args)
         self.assertNotIn(str(self.run.resolve()), json.dumps(task))
         self.assertFalse(observed["workspace"].exists())
+        self.assertEqual(invoke.call_args.kwargs["timeout"], mirror.DEFAULT_TIMEOUT_SECONDS)
         self.assertEqual(invoke.call_count, 1)
 
     def test_failed_judgment_hands_off_valid_operational_v3_lesson(self):
@@ -135,8 +141,14 @@ class YfinanceMirrorTests(unittest.TestCase):
         (self.run / "evaluations" / f"{self.evaluation_id}.json").unlink()
         (self.run / "analysis.txt").write_text("tampered")
         with mock.patch.object(mirror.subprocess, "run") as invoke, self.assertRaisesRegex(ValueError, "manifest"):
-            mirror.run(self.run, self.run_id, self.evaluation_id, self.manifest, PROMPT, self.outbox)
+            mirror.run(self.run, self.run_id, self.evaluation_id, self.manifest, self.outbox)
         invoke.assert_not_called()
+
+    def test_timeout_is_bounded_and_diagnostic(self):
+        with mock.patch.object(mirror.subprocess, "run", side_effect=subprocess.TimeoutExpired("pi", 2)) as invoke:
+            with self.assertRaisesRegex(RuntimeError, "mirror Pi timed out after 2 seconds"):
+                mirror.run(self.run, self.run_id, self.evaluation_id, self.manifest, self.outbox, timeout=2)
+        self.assertEqual(invoke.call_args.kwargs["timeout"], 2)
 
     def test_strict_criteria_totals_and_result_semantics(self):
         for judgment in (
