@@ -9,8 +9,9 @@ __pycache__/
 **/__pycache__/
 *.py[cod]
 
-# Runtime logs
+# Runtime logs and disposable research-agent workspaces
 *.log
+.runtime/
 
 # macOS
 .DS_Store

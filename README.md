@@ -1,6 +1,6 @@
 # Packeteer
 
-Gondolin-isolated financial research agents live in `example_subagents/`. Add or remove valid agent directories without changing the codebase. Research output is ephemeral; persistent memory is restricted to allowlisted operational procedures.
+Gondolin-isolated financial research agents live in `example_subagents/`. Add or remove valid agent directories without changing the codebase. Every launch runs from a disposable copy under `.runtime/`, which is deleted after the run. Only requested outputs are retained under `database/<agent>/<run-id>/`; finalized operational IRFS events are handed to the existing watcher pipeline. Persistent memory is restricted to allowlisted operational procedures.
 
 ```text
 example_subagents/<agent>/   isolated workspace: only .pi and expertise
