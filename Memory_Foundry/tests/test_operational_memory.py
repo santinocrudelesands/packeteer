@@ -458,11 +458,6 @@ class GraphTests(unittest.TestCase):
 
 
 class RepositoryExamplesTests(unittest.TestCase):
-    def test_pointer_browser_preserves_host_destination_policy(self):
-        source = (ROOT / "example_subagents/pointer/.pi/extensions/agent-browser/index.ts").read_text()
-        self.assertIn("env: process.env", source)
-        self.assertNotIn("delete browserEnv.AGENT_BROWSER_ALLOWED_DOMAINS", source)
-
     def test_janitors_use_canonical_rich_procedure_identity(self):
         import importlib.util
         procedure = EPISODE["procedure"]

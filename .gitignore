@@ -9,9 +9,12 @@ __pycache__/
 **/__pycache__/
 *.py[cod]
 
-# Runtime logs and disposable research-agent workspaces
+# Runtime logs, disposable workspaces, and promoted run data
 *.log
 .runtime/
+database/**
+!database/*/
+!database/*/.gitkeep
 
 # macOS
 .DS_Store
