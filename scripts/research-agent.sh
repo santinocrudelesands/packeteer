@@ -8,16 +8,17 @@ AGENT="${1:-}"
   exit 2
 }
 TEMPLATE="$ROOT/example_subagents/$AGENT"
+TEMPLATE_WORKSPACE="$TEMPLATE/Workspace"
 for required in \
   "$TEMPLATE/.pi/agents/research-system.md" \
   "$TEMPLATE/.pi/extensions/gondolin" \
   "$TEMPLATE/.pi/skills/irfs" \
-  "$TEMPLATE/expertise/irfs/outbox" \
-  "$TEMPLATE/expertise/irfs/processed" \
-  "$TEMPLATE/expertise/irfs/rejected" \
-  "$TEMPLATE/expertise/packet/.current" \
-  "$TEMPLATE/expertise/packet/packet.json" \
-  "$TEMPLATE/expertise/packet/packet-index.json"; do
+  "$TEMPLATE_WORKSPACE/expertise/irfs/outbox" \
+  "$TEMPLATE_WORKSPACE/expertise/irfs/processed" \
+  "$TEMPLATE_WORKSPACE/expertise/irfs/rejected" \
+  "$TEMPLATE_WORKSPACE/expertise/packet/.current" \
+  "$TEMPLATE_WORKSPACE/expertise/packet/packet.json" \
+  "$TEMPLATE_WORKSPACE/expertise/packet/packet-index.json"; do
   [[ -e "$required" ]] || {
     echo "Invalid or incomplete workspace for $AGENT: missing $required" >&2
     exit 2
@@ -26,7 +27,7 @@ done
 # Pin one immutable packet generation before copying anything. The legacy
 # packet.json and packet-index.json names remain available, but are not a
 # coherent-pair interface when opened independently.
-PACKET_SNAPSHOT="$(python3 - "$TEMPLATE/expertise/packet" <<'PY'
+PACKET_SNAPSHOT="$(python3 - "$TEMPLATE_WORKSPACE/expertise/packet" <<'PY'
 import sys
 from pathlib import Path
 
@@ -60,7 +61,7 @@ PY
 WORKSPACE="$RUN_ROOT/example_subagents/$AGENT/Workspace"
 STAGED_OUTPUT="$RUN_ROOT/database/$AGENT"
 PERSISTENT_OUTPUT="$ROOT/database/$AGENT/$RUN_ID"
-CANONICAL_OUTBOX="$TEMPLATE/expertise/irfs/outbox"
+CANONICAL_OUTBOX="$TEMPLATE_WORKSPACE/expertise/irfs/outbox"
 # mkdir is the reservation: only one concurrent launch can own this run ID.
 mkdir -p "$(dirname "$PERSISTENT_OUTPUT")"
 if ! mkdir "$PERSISTENT_OUTPUT"; then
@@ -85,7 +86,7 @@ rsync -a \
   --exclude='expertise/irfs/processed/***' \
   --exclude='expertise/irfs/rejected/***' \
   --exclude='.pi/' \
-  "$TEMPLATE/" "$WORKSPACE/"
+  "$TEMPLATE_WORKSPACE/" "$WORKSPACE/"
 # rsync may overlap a host publication, so replace its copied selector with
 # the generation pinned above. That generation is immutable and retained.
 mkdir -p "$WORKSPACE/expertise/packet"

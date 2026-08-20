@@ -72,8 +72,8 @@ The mirror runs automatically after every yfinance run, including a primary run 
 
 - Research output and manifest: `database/yfinance/<run-id>/`
 - Mirror evaluation: `database/yfinance/<run-id>/evaluations/<evaluation-id>.json`
-- Operational event inbox/archive: `example_subagents/yfinance/expertise/irfs/{outbox,processed,rejected}/`
-- Current operational-memory packet selector: `example_subagents/yfinance/expertise/packet/.current`
+- Operational event inbox/archive: `example_subagents/yfinance/Workspace/expertise/irfs/{outbox,processed,rejected}/`
+- Current operational-memory packet selector: `example_subagents/yfinance/Workspace/expertise/packet/.current`
 - Local delivery queue: `Memory_Foundry/.ingestion-queue.sqlite3`
 - Disposable execution state: `.runtime/` (deleted after each run and ignored by Git)
 

@@ -4,6 +4,7 @@ This release includes one research-agent example and one matching evaluator:
 
 ```text
 yfinance/                    research-agent template
+  Workspace/                  guest-visible research workspace
 mirrors/yfinance-mirror/     host-run evaluator template
 ```
 
@@ -38,13 +39,13 @@ A valid research-agent directory contains:
 - `.pi/agents/research-system.md`
 - `.pi/extensions/gondolin/`
 - `.pi/skills/irfs/`
-- `expertise/irfs/outbox/`, `processed/`, and `rejected/`
-- `expertise/packet/.current`
-- `expertise/packet/packet.json` and `packet-index.json`
+- `Workspace/expertise/irfs/outbox/`, `processed/`, and `rejected/`
+- `Workspace/expertise/packet/.current`
+- `Workspace/expertise/packet/packet.json` and `packet-index.json`
 
-The `subagent_name` in operational-memory JSON must match the directory name. Agents write complete events atomically to `expertise/irfs/outbox/<episode-id>.json`; the host validates them, reports invalid events under `rejected/`, and moves graph-confirmed events to `processed/`.
+The `subagent_name` in operational-memory JSON must match the directory name. Agents write complete events atomically to `Workspace/expertise/irfs/outbox/<episode-id>.json`; the host validates them, reports invalid events under `rejected/`, and moves graph-confirmed events to `processed/`.
 
-Memory packets are immutable generations under `expertise/packet/.packet-generations/`. Readers resolve `.current` once and use both packet files from that generation. The top-level packet symlinks are compatibility paths, not a coherent two-file snapshot interface.
+Memory packets are immutable generations under `Workspace/expertise/packet/.packet-generations/`. Readers resolve `.current` once and use both packet files from that generation. The top-level packet symlinks are compatibility paths, not a coherent two-file snapshot interface.
 
 ## Filesystem-driven extension
 

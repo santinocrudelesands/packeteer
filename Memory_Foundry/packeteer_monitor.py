@@ -52,10 +52,15 @@ ORDER BY e.recorded_at, e.episode_id
 """
 
 
+def agent_workspace(root, agent):
+    """Return the agent's required Workspace directory."""
+    return Path(root) / agent / "Workspace"
+
+
 def known_agents(root=AGENTS_ROOT):
     root = Path(root)
     return sorted(path.name for path in root.iterdir()
-                  if (path / "expertise" / "packet" / "packet.json").is_file())
+                  if agent_workspace(root, path.name).joinpath("expertise", "packet", "packet.json").is_file())
 
 
 def digest(value):
@@ -293,7 +298,7 @@ def _confirmed(episode, ingested):
 
 def clear_irfs(agent, root=AGENTS_ROOT, ingested_episode_ids=None):
     """Remove only independently valid legacy episodes confirmed in the graph."""
-    irfs = Path(root) / agent / "expertise" / "irfs" / "IRFS.json"
+    irfs = agent_workspace(root, agent) / "expertise" / "irfs" / "IRFS.json"
     try:
         data = json.loads(irfs.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -333,7 +338,7 @@ def archive_outbox(agent, root, ingested):
     archived = []
     for path in discover_outbox(root):
         try:
-            if path.parts[-5] != agent:
+            if path.relative_to(Path(root)).parts[0] != agent:
                 continue
             episode = validate_event(path, root)["episode"]
         except (OSError, json.JSONDecodeError, ValueError, TypeError):
@@ -444,7 +449,7 @@ def reconcile_agent(driver, agent, root=AGENTS_ROOT):
         rows = session.run(
             PACKET_QUERY, agent_slug=agent, group_id=group_id, content_digest_property="content_digest"
         ).data()
-    packet = Path(root) / agent / "expertise" / "packet" / "packet.json"
+    packet = agent_workspace(root, agent) / "expertise" / "packet" / "packet.json"
     data = packet_from_rows(agent, rows)
     publish_packet_snapshot(packet.parent, agent, data)
     # Packet files are durable. Archive/remove only sources whose complete

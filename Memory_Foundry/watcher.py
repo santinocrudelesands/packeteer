@@ -100,12 +100,17 @@ def valid_uuid(value):
         return False
 
 
+def agent_workspace(root, agent):
+    """Return the agent's required Workspace directory."""
+    return Path(root) / agent / "Workspace"
+
+
 def discover_irfs(root=AGENTS_ROOT):
     """Return only canonical per-agent legacy IRFS paths."""
     root = Path(root)
     return sorted(
-        path for path in root.glob("*/expertise/irfs/IRFS.json")
-        if path.is_file() and path.parent.parent.parent.parent == root
+        path for path in root.glob("*/Workspace/expertise/irfs/IRFS.json")
+        if path.is_file()
     )
 
 
@@ -113,8 +118,8 @@ def discover_outbox(root=AGENTS_ROOT):
     """Return committed events only; .tmp and other unready names are ignored."""
     root = Path(root)
     return sorted(
-        path for path in root.glob("*/expertise/irfs/outbox/*.json")
-        if path.is_file() and path.parent.parent.parent.parent.parent == root
+        path for path in root.glob("*/Workspace/expertise/irfs/outbox/*.json")
+        if path.is_file()
     )
 
 
@@ -124,8 +129,8 @@ def agent_from_path(path, root=AGENTS_ROOT):
         relative = path.relative_to(root)
     except ValueError as error:
         raise ValueError("IRFS path is outside the subagent root") from error
-    if len(relative.parts) != 4 or relative.parts[1:] != ("expertise", "irfs", "IRFS.json"):
-        raise ValueError("IRFS path is not a canonical agent IRFS path")
+    if len(relative.parts) != 5 or relative.parts[1:] != ("Workspace", "expertise", "irfs", "IRFS.json"):
+        raise ValueError("IRFS path is not a canonical Workspace agent IRFS path")
     return relative.parts[0]
 
 
@@ -135,8 +140,8 @@ def agent_from_event_path(path, root=AGENTS_ROOT):
         relative = path.relative_to(root)
     except ValueError as error:
         raise ValueError("event path is outside the subagent root") from error
-    if len(relative.parts) != 5 or relative.parts[1:4] != ("expertise", "irfs", "outbox"):
-        raise ValueError("event path is not a canonical agent outbox path")
+    if len(relative.parts) != 6 or relative.parts[1:5] != ("Workspace", "expertise", "irfs", "outbox"):
+        raise ValueError("event path is not a canonical Workspace agent outbox path")
     return relative.parts[0]
 
 
@@ -561,7 +566,7 @@ class Watcher:
     def reject(self, agent, path, error, episode_id=None, source_key=None):
         """Keep the source and atomically publish a machine-readable rejection report."""
         path = Path(path)
-        rejected = self.root / agent / "expertise" / "irfs" / "rejected"
+        rejected = agent_workspace(self.root, agent) / "expertise" / "irfs" / "rejected"
         rejected.mkdir(parents=True, exist_ok=True)
         key = source_key or path.name
         safe_key = re.sub(r"[^a-zA-Z0-9._-]", "_", key)
@@ -662,7 +667,7 @@ class Watcher:
 
     def run(self):
         print(
-            f"Watching {self.root}/*/expertise/irfs/outbox/*.json (plus legacy IRFS.json) "
+            f"Watching {self.root}/*/Workspace/expertise/irfs/outbox/*.json (plus legacy IRFS.json) "
             f"with {self.worker_limit} ingestion worker(s); press Ctrl-C to stop",
             flush=True,
         )
