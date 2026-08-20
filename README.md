@@ -94,3 +94,12 @@ Research agents and mirrors are untrusted workloads. The primary agent receives 
 Packeteer deletes disposable primary and mirror workspaces, but promoted run output, evaluations, the SQLite delivery queue, confirmed IRFS archives, Neo4j records, and immutable packet generations persist until an operator removes them. Establish retention and backup policies appropriate to the data being processed. Stop the pipeline and back up state before deleting queue, graph, archive, or packet data.
 
 See [the example guide](example_subagents/README.md) and [Memory Foundry documentation](Memory_Foundry/README.md) for the template and operational-memory contracts.
+## Harness examples
+
+The repository includes minimal harness-specific examples:
+
+- `financial-research-pi`: Pi with the existing Packeteer Gondolin and memory contracts.
+- `financial-research-prime`: Prime Agent with RLM children inside a Gondolin guest.
+
+The Prime example is a runtime experiment; it does not yet share the Pi evaluator or IRFS recorder.
+

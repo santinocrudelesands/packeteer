@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "subagent_name": "financial-research-prime",
+  "memory_policy": "operational-only",
+  "procedures": [],
+  "sync": {
+    "last_observed_at": null,
+    "status": "unchanged",
+    "evidence_ids": []
+  }
+}
