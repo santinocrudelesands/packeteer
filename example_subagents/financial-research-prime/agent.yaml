@@ -1,5 +1,0 @@
-name: financial-research-prime
-runtime: prime-agent
-workspace: workspace
-prompt: prompts/system.md
-network_policy: explicit-allowlist

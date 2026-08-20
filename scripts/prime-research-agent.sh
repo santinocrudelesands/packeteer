@@ -5,7 +5,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 AGENT="${1:-}"
 [[ "$AGENT" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "Invalid agent name: $AGENT" >&2; exit 2; }
 TEMPLATE="$ROOT/example_subagents/$AGENT"
-[[ -f "$TEMPLATE/agent.yaml" ]] || { echo "Missing Prime agent.yaml: $TEMPLATE" >&2; exit 2; }
+[[ -f "$TEMPLATE/agent.yaml" ]] || { echo "Missing agent.yaml: $TEMPLATE" >&2; exit 2; }
+[[ -f "$TEMPLATE/adapters/prime-agent/agent.yaml" ]] || { echo "Missing Prime adapter: $TEMPLATE" >&2; exit 2; }
 [[ -f "$TEMPLATE/prompts/system.md" ]] || { echo "Missing Prime system prompt" >&2; exit 2; }
 shift
 PROMPT="${*:-Research the requested question and save the cited report to /output/report.md.}"

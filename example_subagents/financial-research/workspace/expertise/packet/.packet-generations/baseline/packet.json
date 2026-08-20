@@ -1,6 +1,6 @@
 {
-  "schema_version": 1,
-  "subagent_name": "financial-research-prime",
+  "schema_version": 3,
+  "subagent_name": "financial-research",
   "memory_policy": "operational-only",
   "procedures": [],
   "sync": {

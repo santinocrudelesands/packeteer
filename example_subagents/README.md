@@ -52,14 +52,14 @@ Memory packets are immutable generations under `workspace/expertise/packet/.pack
 To add another research example, copy the yfinance template, change its prompt/configuration and every operational-memory `subagent_name`, initialize an empty packet generation, and create `database/<agent-name>/.gitkeep`. The launcher will accept it when the template contract above is complete. Do not copy historical run output, processed events, credentials, or model-provider configuration.
 
 Research output belongs under `database/<agent-name>/<run-id>/`; only subject-independent process lessons belong in operational memory. See [Memory Foundry](../Memory_Foundry/README.md) for validation, Neo4j ingestion, and packet publication details.
-## Financial research examples
+## Financial research example
 
-Two minimal examples show the same research contract with different harnesses:
+One canonical agent supports both harnesses:
 
 ```bash
-bash scripts/research-agent.sh financial-research-pi "Compare two companies using cited public sources and save a report."
-bash scripts/prime-research-agent.sh financial-research-prime "Compare two companies using cited public sources and save /output/report.md."
+bash scripts/research-agent.sh financial-research "Compare two companies using cited public sources and save a report."
+bash scripts/prime-research-agent.sh financial-research "Compare two companies using cited public sources and save /output/report.md."
 ```
 
-`financial-research-pi` uses the Packeteer Pi/Gondolin integration. `financial-research-prime` uses Prime Agent and RLM inside a Gondolin guest. Both use read-only `/workspace` and writable `/output`; the Prime example is intentionally minimal and currently has no evaluator or IRFS recorder.
+Shared prompts, roles, workspace, and packet data live under `financial-research/`. Pi and Prime Agent runtime assets live under its harness adapters. Both use read-only `/workspace` and writable `/output`; the Prime adapter is intentionally minimal and currently has no evaluator or IRFS recorder.
 

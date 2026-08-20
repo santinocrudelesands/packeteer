@@ -1,4 +1,0 @@
-name: financial-research-pi
-runtime: pi
-workspace: workspace
-prompt: .pi/agents/research-system.md

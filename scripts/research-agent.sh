@@ -9,10 +9,18 @@ AGENT="${1:-}"
 }
 TEMPLATE="$ROOT/example_subagents/$AGENT"
 TEMPLATE_WORKSPACE="$TEMPLATE/workspace"
+if [[ -d "$TEMPLATE/adapters/pi" ]]; then
+  TEMPLATE_RUNTIME="$TEMPLATE/adapters/pi"
+  SYSTEM_PROMPT="$TEMPLATE/prompts/system.md"
+else
+  # Backward-compatible layout for existing Pi-only agents such as yfinance.
+  TEMPLATE_RUNTIME="$TEMPLATE"
+  SYSTEM_PROMPT="$TEMPLATE/.pi/agents/research-system.md"
+fi
 for required in \
-  "$TEMPLATE/.pi/agents/research-system.md" \
-  "$TEMPLATE/.pi/extensions/gondolin" \
-  "$TEMPLATE/.pi/skills/irfs" \
+  "$SYSTEM_PROMPT" \
+  "$TEMPLATE_RUNTIME/.pi/extensions/gondolin" \
+  "$TEMPLATE_RUNTIME/.pi/skills/irfs" \
   "$TEMPLATE_WORKSPACE/expertise/irfs/outbox" \
   "$TEMPLATE_WORKSPACE/expertise/irfs/processed" \
   "$TEMPLATE_WORKSPACE/expertise/irfs/rejected" \
@@ -106,8 +114,8 @@ mkdir -p \
 
 # Load extensions from the trusted host-side template; they are not exposed
 # inside the guest workspace. This keeps agent discovery filesystem-driven.
-extensions=(--extension "$TEMPLATE/.pi/extensions/gondolin")
-for extension in "$TEMPLATE/.pi/extensions"/*; do
+extensions=(--extension "$TEMPLATE_RUNTIME/.pi/extensions/gondolin")
+for extension in "$TEMPLATE_RUNTIME/.pi/extensions"/*; do
   [[ -d "$extension" && "$(basename "$extension")" != "gondolin" ]] || continue
   extensions+=(--extension "$extension")
 done
@@ -116,9 +124,9 @@ set +e
 (
   cd "$WORKSPACE"
   pi --print --mode "${PI_MODE:-text}" --no-session --name "$AGENT" --no-extensions --no-context-files --no-skills \
-    --skill "$TEMPLATE/.pi/skills/irfs" \
+    --skill "$TEMPLATE_RUNTIME/.pi/skills/irfs" \
     "${extensions[@]}" \
-    --append-system-prompt "$TEMPLATE/.pi/agents/research-system.md" "$@"
+    --append-system-prompt "$SYSTEM_PROMPT" "$@"
 )
 agent_status=$?
 set -e

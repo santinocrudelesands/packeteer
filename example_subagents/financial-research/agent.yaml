@@ -1,0 +1,6 @@
+name: financial-research
+workspace: workspace
+prompt: prompts/system.md
+adapters:
+  - pi
+  - prime-agent

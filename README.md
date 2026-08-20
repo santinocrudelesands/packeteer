@@ -96,10 +96,10 @@ Packeteer deletes disposable primary and mirror workspaces, but promoted run out
 See [the example guide](example_subagents/README.md) and [Memory Foundry documentation](Memory_Foundry/README.md) for the template and operational-memory contracts.
 ## Harness examples
 
-The repository includes minimal harness-specific examples:
+`example_subagents/financial-research` is one canonical agent with two adapters:
 
-- `financial-research-pi`: Pi with the existing Packeteer Gondolin and memory contracts.
-- `financial-research-prime`: Prime Agent with RLM children inside a Gondolin guest.
+- Pi with the existing Packeteer Gondolin and memory contracts.
+- Prime Agent with RLM children inside a Gondolin guest.
 
-The Prime example is a runtime experiment; it does not yet share the Pi evaluator or IRFS recorder.
+Shared research behavior stays in the agent root; harness-specific runtime assets stay under `adapters/`. The Prime adapter is a runtime experiment and does not yet share the Pi evaluator or IRFS recorder.
 
