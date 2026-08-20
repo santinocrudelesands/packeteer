@@ -26,13 +26,50 @@ PRIME_BIN="$(command -v prime-agent)"
 PRIME_REAL="$(realpath "$PRIME_BIN")"
 PRIME_ROOT="$(cd "$(dirname "$PRIME_REAL")/../.." && pwd)"
 SEED="$(mktemp -d "$RUN_ROOT/seed.XXXXXX")"
-trap 'rm -rf "$RUN_ROOT" "$SEED"' EXIT INT TERM
+terminate_tree() {
+  local parent="$1" child
+  for child in $(pgrep -P "$parent" 2>/dev/null || true); do
+    terminate_tree "$child"
+  done
+  kill -TERM "$parent" 2>/dev/null || true
+}
+cleanup() {
+  if [[ -n "${GONDOLIN_PID:-}" ]]; then terminate_tree "$GONDOLIN_PID"; fi
+  if [[ -n "${BROWSER_PID:-}" ]]; then terminate_tree "$BROWSER_PID"; fi
+  rm -rf "$RUN_ROOT" "$SEED"
+}
+trap cleanup EXIT INT TERM
 RLM_SRC="${PRIME_GONDOLIN_RLM:-$HOME/.prime/agent/kernel-venv/lib/python3.11/site-packages/rlm}"
 [[ -d "$GONDOLIN_DIR/node_modules/@earendil-works/gondolin" ]] || { echo "Gondolin package not found: $GONDOLIN_DIR" >&2; exit 2; }
 [[ -f "$HOME/.prime/agent/auth.json" ]] || { echo "Missing Prime Agent credentials" >&2; exit 2; }
 [[ -d "$RLM_SRC" ]] || { echo "Missing rlm runtime: $RLM_SRC" >&2; exit 2; }
 cp -R "$RLM_SRC" "$SEED/rlm"
+NETWORK_ARGS=(
+  --allow-host api.openai.com
+  --allow-host chatgpt.com
+  --allow-host auth.openai.com
+  --allow-host openai.com
+  --allow-host pypi.org
+  --allow-host files.pythonhosted.org
+)
+if [[ -f "$TEMPLATE/network/allowlist.txt" ]]; then
+  while IFS= read -r host || [[ -n "$host" ]]; do
+    host="${host%%#*}"; host="${host//[[:space:]]/}"
+    [[ -z "$host" ]] && continue
+    [[ "$host" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "Invalid network host: $host" >&2; exit 2; }
+    NETWORK_ARGS+=(--allow-host "$host")
+  done < "$TEMPLATE/network/allowlist.txt"
+fi
 PROMPT_Q="$(printf '%q' "$PROMPT")"
+BROWSER_ARGS=()
+BROWSER_MOUNTS=()
+if grep -q '^browser_bridge: true$' "$TEMPLATE/adapters/prime-agent/agent.yaml"; then
+  command -v ego-browser >/dev/null || { echo "ego-browser is required for this agent" >&2; exit 2; }
+  python3 "$ROOT/scripts/ego-browser-bridge.py" --host 127.0.0.1 --port 8765 >"$RUN_ROOT/browser-bridge.log" 2>&1 &
+  BROWSER_PID=$!
+  BROWSER_ARGS=(--tcp-map browser.bridge:8765=127.0.0.1:8765)
+  BROWSER_MOUNTS=(--mount-hostfs "$TEMPLATE/adapters/prime-agent/skills:/prime-skills:ro")
+fi
 cd "$GONDOLIN_DIR"
 set +e
 npx @earendil-works/gondolin exec \
@@ -43,8 +80,9 @@ npx @earendil-works/gondolin exec \
   --mount-hostfs "$PRIME_ROOT:/prime-agent:ro" \
   --mount-hostfs "$HOME/.prime/agent:/seed-config:ro" \
   --mount-hostfs "$SEED:/seed-runtime:ro" \
-  --allow-host api.openai.com --allow-host chatgpt.com --allow-host auth.openai.com \
-  --allow-host openai.com --allow-host pypi.org --allow-host files.pythonhosted.org \
+  "${BROWSER_MOUNTS[@]}" \
+  "${BROWSER_ARGS[@]}" \
+  "${NETWORK_ARGS[@]}" \
   --dns synthetic -- /bin/sh -lc "
     set -e
     mkdir -p /root/.prime/agent
@@ -55,8 +93,11 @@ npx @earendil-works/gondolin exec \
     cp -R /seed-runtime/rlm /root/kernel-venv/lib/python3.12/site-packages/rlm
     export HOME=/root PRIME_AGENT_KERNEL_VENV=/root/kernel-venv PRIME_AGENT_KERNEL_PYTHON=/root/kernel-venv/bin/python
     exec /usr/bin/node /prime-agent/dist/bundle/cli.js --cwd /workspace --no-session --no-skills --no-extensions --no-context-files --append-system-prompt \"\$(cat /prompts/system.md)\" -p $PROMPT_Q
-  "
+  " &
+GONDOLIN_PID=$!
+wait "$GONDOLIN_PID"
 status=$?
+GONDOLIN_PID=""
 set -e
 rsync -a "$OUTPUT/" "$PERSISTENT/"
 python3 - "$PERSISTENT/run-manifest.json" "$AGENT" "$RUN_ID" "$status" "$PROMPT" <<'PY'

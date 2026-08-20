@@ -1,0 +1,4 @@
+# Bloomberg public web endpoints used by the researchers.
+bloomberg.com
+www.bloomberg.com
+assets.bwbx.io

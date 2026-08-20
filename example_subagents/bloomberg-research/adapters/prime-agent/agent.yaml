@@ -1,0 +1,5 @@
+runtime: prime-agent
+prompt: ../../prompts/system.md
+roles: ../../prompts/roles
+network: ../../network/allowlist.txt
+browser_bridge: true
