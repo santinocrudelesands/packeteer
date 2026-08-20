@@ -1,0 +1,3 @@
+runtime: prime-agent
+prompt: ../../prompts/system.md
+roles: ../../prompts/roles

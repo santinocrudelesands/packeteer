@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-GONDOLIN = ROOT / "example_subagents/yfinance/.pi/extensions/gondolin"
+GONDOLIN = ROOT / "example_subagents/yfinance/adapters/pi/.pi/extensions/gondolin"
 MIRROR_TEMPLATE = ROOT / "example_subagents/mirrors/yfinance-mirror"
 EVIDENCE_DIRECTORY = "/workspace/expertise/packet/evidence"
 DEFAULT_TIMEOUT_SECONDS = 300

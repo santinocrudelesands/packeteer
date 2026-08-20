@@ -80,8 +80,8 @@ npx @earendil-works/gondolin exec \
   --mount-hostfs "$PRIME_ROOT:/prime-agent:ro" \
   --mount-hostfs "$HOME/.prime/agent:/seed-config:ro" \
   --mount-hostfs "$SEED:/seed-runtime:ro" \
-  "${BROWSER_MOUNTS[@]}" \
-  "${BROWSER_ARGS[@]}" \
+  ${BROWSER_MOUNTS[@]+"${BROWSER_MOUNTS[@]}"} \
+  ${BROWSER_ARGS[@]+"${BROWSER_ARGS[@]}"} \
   "${NETWORK_ARGS[@]}" \
   --dns synthetic -- /bin/sh -lc "
     set -e
