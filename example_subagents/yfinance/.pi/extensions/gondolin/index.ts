@@ -2,8 +2,8 @@
  * Gondolin Tool Routing Example
  *
  * Runs pi's built-in tools inside a local Gondolin micro-VM. The host working
- * directory is mounted at /workspace in the guest. File changes under
- * /workspace write through to the host; other guest filesystem changes are
+ * directory is mounted read-only at /workspace in the guest. Writes use the
+ * dedicated /output and write-only IRFS mounts; other guest changes are
  * isolated to the VM.
  *
  * Setup:

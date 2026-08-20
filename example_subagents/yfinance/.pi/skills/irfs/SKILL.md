@@ -5,7 +5,7 @@ description: Commits specific operational lessons as immutable IRFS outbox event
 
 # Operational end-of-session memory
 
-At the end of the one-prompt session, write each reusable operational lesson as a separate committed event in `expertise/irfs/outbox/`, then exit. The outbox is write-only: do not read it or depend on prior events. The host owns validation, `processed/` archives, `rejected/` reports, ingestion, and packet reconciliation. `IRFS.json` is legacy-only; do not write it for new sessions.
+At the end of the one-prompt session, record each reusable operational lesson with the `record_irfs_episode` tool, then exit. Do not write IRFS JSON manually. The outbox is write-only: do not read it or depend on prior events. The host owns validation, `processed/` archives, `rejected/` reports, ingestion, and packet reconciliation. `IRFS.json` is legacy-only; do not write it for new sessions.
 
 The extension injects the compact index from one resolved immutable packet snapshot. Use it to identify relevant procedure IDs, then read only the exact packet path provided by the extension for detailed guidance when useful. Snapshot files are read-only; never modify, replace, truncate, or delete them.
 
@@ -52,34 +52,6 @@ Write one immutable file per episode using exactly this event schema:
 
 Procedures are agent-authored and should be rich, reusable, and subject-independent. Use a concise name, a clear definition, concrete applicability and avoidance conditions, and ordered operational steps. Do not include URLs, secrets, credentials, financial terms, research findings, or recommendations in any procedure field. The host validates the operational-only firewall and rejects invalid procedure shapes. Do not put multiple unrelated procedures into one object.
 
-## Commit protocol
+## Recording protocol
 
-Validate each complete event in memory. For every episode, generate a fresh UUID, use it both as `episode_id` and the final filename, write a hidden temporary file, flush it, then atomically rename it. Never edit or reuse a committed filename. The watcher ignores temporary files and reads only final `outbox/<episode_id>.json` files.
-
-```python
-import json, os, uuid
-from datetime import datetime, timezone
-from pathlib import Path
-
-# Build one `episode` object matching the schema above.
-episode_id = str(uuid.uuid4())
-episode["episode_id"] = episode_id
-episode["recorded_at"] = datetime.now(timezone.utc).isoformat()
-event = {"schema_version": 2, "subagent_name": "AGENT_DIRECTORY_NAME", "episode": episode}
-outbox = Path("expertise/irfs/outbox")
-temporary = outbox / f".{episode_id}.json.tmp"
-final = outbox / f"{episode_id}.json"
-with temporary.open("x", encoding="utf-8") as file:
-    json.dump(event, file, indent=2)
-    file.write("\n")
-    file.flush()
-    os.fsync(file.fileno())
-os.replace(temporary, final)
-directory_fd = os.open(outbox, os.O_RDONLY)
-try:
-    os.fsync(directory_fd)
-finally:
-    os.close(directory_fd)
-```
-
-If there is no qualifying lesson, create no event. Never read or modify `outbox/`, `processed/`, or `rejected/` entries, and never write to `packet.json`. During migration, leave any existing `IRFS.json` untouched; the host safely ingests its valid entries independently.
+Call `record_irfs_episode` once for each qualifying episode. Supply only the episode fields described above. The tool generates the schema version, agent identity, UUID, timestamp, and performs the atomic outbox commit. Do not provide a path, write IRFS files manually, or call the tool for routine successes. The host still validates every committed event.
