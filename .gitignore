@@ -10,6 +10,12 @@ __pycache__/
 *.py[cod]
 
 # Runtime logs, disposable workspaces, and promoted run data
+# IRFS and packet runtime state (keep directory placeholders only)
+**/expertise/irfs/outbox/*.json
+**/expertise/irfs/processed/*.json
+**/expertise/irfs/rejected/*.json
+**/expertise/packet/.publish.lock
+
 *.log
 .runtime/
 database/**
