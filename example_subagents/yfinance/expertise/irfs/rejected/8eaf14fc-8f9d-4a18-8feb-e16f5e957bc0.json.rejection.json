@@ -1,0 +1,10 @@
+{
+  "episode_id": "8eaf14fc-8f9d-4a18-8feb-e16f5e957bc0",
+  "field": "$",
+  "reason": "event must use operational outbox schema version 2 or 3",
+  "rejected_at": "2026-08-20T14:10:16.729119+00:00",
+  "schema_version": 1,
+  "source": "8eaf14fc-8f9d-4a18-8feb-e16f5e957bc0.json",
+  "status": "rejected",
+  "subagent_name": "yfinance"
+}

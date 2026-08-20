@@ -438,7 +438,13 @@ export default function (pi: ExtensionAPI) {
 	const localGrep = createGrepTool(localCwd);
 	const localFind = createFindTool(localCwd);
 	const localLs = createLsTool(localCwd);
-	const outputDir = path.resolve(localCwd, "..", "..", "database", path.basename(localCwd));
+	const workspaceDirectoryName = path.basename(localCwd);
+	const agentName = workspaceDirectoryName === "Workspace"
+		? path.basename(path.dirname(localCwd))
+		: workspaceDirectoryName;
+	const outputDir = workspaceDirectoryName === "Workspace"
+		? path.resolve(localCwd, "..", "..", "..", "database", agentName)
+		: path.resolve(localCwd, "..", "..", "database", agentName);
 
 	let vm: VM | undefined;
 	let vmStarting: Promise<VM> | undefined;
@@ -450,7 +456,7 @@ export default function (pi: ExtensionAPI) {
 			sessionLabel: `pi ${path.basename(localCwd)}`,
 			vfs: {
 				mounts: {
-					[GUEST_WORKSPACE]: new RealFSProvider(localCwd),
+					[GUEST_WORKSPACE]: new ReadonlyProvider(new RealFSProvider(localCwd)),
 					[GUEST_OUTPUT]: new RealFSProvider(outputDir),
 					[IRFS_GUEST_PATH]: new WriteOnlyProvider(
 						new RealFSProvider(path.join(localCwd, "expertise", "irfs")),

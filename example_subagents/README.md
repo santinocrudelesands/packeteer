@@ -27,7 +27,7 @@ Run the example from the repository root:
 bash scripts/research-agent.sh yfinance "Research a market question and save the requested report."
 ```
 
-Each launch copies `yfinance/` to a disposable directory and mounts only that copy as Gondolin's `/workspace`. The staged `database/yfinance/` directory is writable as `/output`. Only files written there are promoted to `database/yfinance/<run-id>/`; temporary scripts, downloads, caches, and workspace files are deleted.
+Each launch copies only the research inputs from `yfinance/` to a disposable `Workspace/` directory. The guest `/workspace` mount is read-only and excludes `.pi` runtime assets; prompts, skills, and extensions are loaded host-side. The staged `database/yfinance/` directory is writable as `/output`. Only files written there are promoted to `database/yfinance/<run-id>/`; temporary scripts, downloads, caches, and workspace files are deleted.
 
 After promotion, the host writes `run-manifest.json` and copies `mirrors/yfinance-mirror/` into a separate disposable workspace. The mirror receives only the original request metadata and promoted evidence, not the primary workspace or durable run directory. Its validated judgment is committed under `evaluations/`. A failed judgment can emit one provenance-linked, operational-only lesson through yfinance's IRFS outbox.
 

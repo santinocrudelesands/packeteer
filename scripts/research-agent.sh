@@ -45,8 +45,8 @@ shift
 # arguments cannot contain NUL, so a JSON string array is lossless here.
 PRIMARY_REQUEST=("$@")
 
-# Every session runs from a disposable copy. Its directory structure preserves
-# the Gondolin extension's existing ../.. /database/<agent> output resolution.
+# Every session runs from a disposable copy. The guest allocation is the
+# explicitly named Workspace directory; host-side runtime assets stay outside it.
 mkdir -p "$ROOT/.runtime"
 RUN_ROOT="$(mktemp -d "$ROOT/.runtime/research-agent.${AGENT}.XXXXXXXX")"
 # UUID run identities can be safely carried into v3 mirror provenance.
@@ -57,7 +57,7 @@ import uuid
 if str(uuid.UUID(sys.argv[1])) != sys.argv[1].lower():
     raise SystemExit("PACKETEER_RUN_ID must be a UUID")
 PY
-WORKSPACE="$RUN_ROOT/example_subagents/$AGENT"
+WORKSPACE="$RUN_ROOT/example_subagents/$AGENT/Workspace"
 STAGED_OUTPUT="$RUN_ROOT/database/$AGENT"
 PERSISTENT_OUTPUT="$ROOT/database/$AGENT/$RUN_ID"
 CANONICAL_OUTBOX="$TEMPLATE/expertise/irfs/outbox"
@@ -84,12 +84,18 @@ rsync -a \
   --exclude='expertise/irfs/outbox/***' \
   --exclude='expertise/irfs/processed/***' \
   --exclude='expertise/irfs/rejected/***' \
+  --exclude='.pi/' \
   "$TEMPLATE/" "$WORKSPACE/"
 # rsync may overlap a host publication, so replace its copied selector with
 # the generation pinned above. That generation is immutable and retained.
 mkdir -p "$WORKSPACE/expertise/packet"
-rm -f "$WORKSPACE/expertise/packet/.current"
-rm -rf "$WORKSPACE/expertise/packet/.session-snapshot"
+# Keep only the pinned packet generation in the guest. Legacy top-level packet
+# copies and other generations are host-side compatibility data, not inputs.
+rm -f "$WORKSPACE/expertise/packet/.current" \
+  "$WORKSPACE/expertise/packet/packet.json" \
+  "$WORKSPACE/expertise/packet/packet-index.json"
+rm -rf "$WORKSPACE/expertise/packet/.packet-generations" \
+  "$WORKSPACE/expertise/packet/.session-snapshot"
 cp -a "$PACKET_SNAPSHOT" "$WORKSPACE/expertise/packet/.session-snapshot"
 ln -s .session-snapshot "$WORKSPACE/expertise/packet/.current"
 mkdir -p \
@@ -97,10 +103,10 @@ mkdir -p \
   "$WORKSPACE/expertise/irfs/processed" \
   "$WORKSPACE/expertise/irfs/rejected"
 
-# Load the required Gondolin extension plus any optional extensions installed
-# in this run's copied workspace. This keeps agent discovery filesystem-driven.
-extensions=(--extension "$WORKSPACE/.pi/extensions/gondolin")
-for extension in "$WORKSPACE/.pi/extensions"/*; do
+# Load extensions from the trusted host-side template; they are not exposed
+# inside the guest workspace. This keeps agent discovery filesystem-driven.
+extensions=(--extension "$TEMPLATE/.pi/extensions/gondolin")
+for extension in "$TEMPLATE/.pi/extensions"/*; do
   [[ -d "$extension" && "$(basename "$extension")" != "gondolin" ]] || continue
   extensions+=(--extension "$extension")
 done
@@ -109,9 +115,9 @@ set +e
 (
   cd "$WORKSPACE"
   pi --print --mode "${PI_MODE:-text}" --no-session --name "$AGENT" --no-extensions --no-context-files --no-skills \
-    --skill "$WORKSPACE/.pi/skills/irfs" \
+    --skill "$TEMPLATE/.pi/skills/irfs" \
     "${extensions[@]}" \
-    --append-system-prompt "$WORKSPACE/.pi/agents/research-system.md" "$@"
+    --append-system-prompt "$TEMPLATE/.pi/agents/research-system.md" "$@"
 )
 agent_status=$?
 set -e

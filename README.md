@@ -15,8 +15,8 @@ example_subagents/yfinance/
   -> validated IRFS event -> Memory Foundry -> Neo4j -> operational-memory packet
 ```
 
-1. `scripts/research-agent.sh` copies the yfinance template into `.runtime/` and launches Pi through Gondolin.
-2. The run can write durable deliverables only through its staged `/output` mount. Those files are promoted to `database/yfinance/<run-id>/`; the disposable workspace is deleted.
+1. `scripts/research-agent.sh` copies the yfinance research inputs into a disposable `.runtime/.../Workspace/` directory and launches Pi through Gondolin. Runtime prompts, skills, and extensions are loaded from the host-side template and are not placed in the guest workspace.
+2. The guest `/workspace` mount is read-only. The run can write durable deliverables only through its staged `/output` mount. Those files are promoted to `database/yfinance/<run-id>/`; the disposable workspace is deleted.
 3. The launcher writes `run-manifest.json` and runs the yfinance mirror against a disposable, read-only copy of the promoted evidence. The primary workspace is not exposed to the mirror.
 4. The validated mirror evaluation is stored beside the run. Failed evaluations may emit an operational-only IRFS lesson.
 5. Memory Foundry validates operational events, queues them in SQLite, writes them deterministically to Neo4j, archives confirmed events, and publishes an immutable packet generation for later yfinance runs.
@@ -89,7 +89,7 @@ Memory_Foundry/.venv/bin/python -m unittest discover -s Memory_Foundry/tests -v
 
 ## Security and data retention
 
-Research agents and mirrors are untrusted workloads. Keep provider and Neo4j credentials only in local configuration, never in templates, prompts, output, or commits. Gondolin isolation reduces exposure but does not make downloaded content trustworthy; review promoted files before sharing them.
+Research agents and mirrors are untrusted workloads. The primary agent receives a read-only `/workspace`, a separate read/write `/output`, a read-only packet mount, and a write-only IRFS mount. Runtime prompts, skills, and extensions stay outside the guest workspace. Keep provider and Neo4j credentials only in local configuration, never in templates, prompts, output, or commits. Gondolin isolation reduces exposure but does not make downloaded content trustworthy; review promoted files before sharing them.
 
 Packeteer deletes disposable primary and mirror workspaces, but promoted run output, evaluations, the SQLite delivery queue, confirmed IRFS archives, Neo4j records, and immutable packet generations persist until an operator removes them. Establish retention and backup policies appropriate to the data being processed. Stop the pipeline and back up state before deleting queue, graph, archive, or packet data.
 

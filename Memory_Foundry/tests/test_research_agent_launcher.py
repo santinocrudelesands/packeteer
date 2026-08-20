@@ -27,7 +27,7 @@ if printf '%s\n' "$@" | grep -qx 'yfinance-mirror'; then
   printf '%s\n' '{"score":25,"result":"fail","summary":"Requested analysis is incomplete.","criteria":[{"criterion":"requested analysis","score":25,"max_score":100,"evidence":"analysis.txt"}],"irfs_feedback":{"error_encountered":"Did not complete the requested analysis.","lesson":"Check each requested analysis component before completion.","prevention":"Compare the promoted output with the requested components."}}'
   exit 0
 fi
-run_root=$(cd ../.. && pwd)
+run_root=$(cd ../../.. && pwd)
 mkdir -p "$run_root/database/yfinance"
 printf 'partial durable output\n' > "$run_root/database/yfinance/analysis.txt"
 exit 17

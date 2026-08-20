@@ -1,0 +1,35 @@
+{
+  "episode": {
+    "action_taken": "Evaluated durable promoted output against the original run request.",
+    "category": "verification",
+    "episode_id": "9199bd3e-9954-5be9-91fd-5e7050af5858",
+    "error_encountered": "The required single schema_version 2 IRFS event was not delivered, and the required failed-command recovery was not evidenced.",
+    "lesson": "Operational-error recording requirements must be completed as a separate final deliverable rather than assumed from the research report.",
+    "prevention": "Before finishing, verify the evidence directory contains exactly one valid schema_version 2 IRFS event with all required fields and confirm the intentional failure and recovery are recorded.",
+    "procedure": {
+      "applies_when": [
+        "a run has promoted requested deliverables"
+      ],
+      "avoid_when": [
+        "no durable deliverable was requested"
+      ],
+      "definition": "Check durable promoted output against the request that produced it before cleanup.",
+      "name": "Verify requested deliverables after promotion",
+      "steps": [
+        "Read only the durable promoted output.",
+        "Compare the output with the original per-run request.",
+        "Record request-fulfillment failures for operational follow-up."
+      ]
+    },
+    "provenance": {
+      "evaluation_id": "3aff4628-efd1-44b4-a899-4d334d0bd0e1",
+      "run_id": "0a557ab0-740f-47e5-967d-45de28b9eaab",
+      "source": "mirror",
+      "writer": "yfinance-mirror"
+    },
+    "recorded_at": "2026-08-20T14:09:51.588380+00:00",
+    "result": "failed"
+  },
+  "schema_version": 3,
+  "subagent_name": "yfinance"
+}
