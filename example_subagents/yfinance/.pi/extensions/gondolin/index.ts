@@ -439,10 +439,10 @@ export default function (pi: ExtensionAPI) {
 	const localFind = createFindTool(localCwd);
 	const localLs = createLsTool(localCwd);
 	const workspaceDirectoryName = path.basename(localCwd);
-	const agentName = workspaceDirectoryName === "Workspace"
+	const agentName = workspaceDirectoryName === "workspace"
 		? path.basename(path.dirname(localCwd))
 		: workspaceDirectoryName;
-	const outputDir = workspaceDirectoryName === "Workspace"
+	const outputDir = workspaceDirectoryName === "workspace"
 		? path.resolve(localCwd, "..", "..", "..", "database", agentName)
 		: path.resolve(localCwd, "..", "..", "database", agentName);
 

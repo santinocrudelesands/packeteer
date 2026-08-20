@@ -53,8 +53,8 @@ ORDER BY e.recorded_at, e.episode_id
 
 
 def agent_workspace(root, agent):
-    """Return the agent's required Workspace directory."""
-    return Path(root) / agent / "Workspace"
+    """Return the agent's required workspace directory."""
+    return Path(root) / agent / "workspace"
 
 
 def known_agents(root=AGENTS_ROOT):

@@ -15,7 +15,7 @@ example_subagents/yfinance/
   -> validated IRFS event -> Memory Foundry -> Neo4j -> operational-memory packet
 ```
 
-1. `scripts/research-agent.sh` copies the yfinance research inputs into a disposable `.runtime/.../Workspace/` directory and launches Pi through Gondolin. Runtime prompts, skills, and extensions are loaded from the host-side template and are not placed in the guest workspace.
+1. `scripts/research-agent.sh` copies the yfinance research inputs into a disposable `.runtime/.../workspace/` directory and launches Pi through Gondolin. Runtime prompts, skills, and extensions are loaded from the host-side template and are not placed in the guest workspace.
 2. The guest `/workspace` mount is read-only. The run can write durable deliverables only through its staged `/output` mount. Those files are promoted to `database/yfinance/<run-id>/`; the disposable workspace is deleted.
 3. The launcher writes `run-manifest.json` and runs the yfinance mirror against a disposable, read-only copy of the promoted evidence. The primary workspace is not exposed to the mirror.
 4. The validated mirror evaluation is stored beside the run. Failed evaluations may emit an operational-only IRFS lesson.
@@ -72,8 +72,8 @@ The mirror runs automatically after every yfinance run, including a primary run 
 
 - Research output and manifest: `database/yfinance/<run-id>/`
 - Mirror evaluation: `database/yfinance/<run-id>/evaluations/<evaluation-id>.json`
-- Operational event inbox/archive: `example_subagents/yfinance/Workspace/expertise/irfs/{outbox,processed,rejected}/`
-- Current operational-memory packet selector: `example_subagents/yfinance/Workspace/expertise/packet/.current`
+- Operational event inbox/archive: `example_subagents/yfinance/workspace/expertise/irfs/{outbox,processed,rejected}/`
+- Current operational-memory packet selector: `example_subagents/yfinance/workspace/expertise/packet/.current`
 - Local delivery queue: `Memory_Foundry/.ingestion-queue.sqlite3`
 - Disposable execution state: `.runtime/` (deleted after each run and ignored by Git)
 

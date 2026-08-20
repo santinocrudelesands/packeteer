@@ -5,7 +5,7 @@ Memory Foundry persists only allowlisted operational lessons. Financial facts, c
 ## Flow
 
 ```text
-example_subagents/<agent>/Workspace/expertise/irfs/outbox/<episode_id>.json
+example_subagents/<agent>/workspace/expertise/irfs/outbox/<episode_id>.json
   -> independent schema, identity, category, result, and procedure validation
   -> SQLite delivery queue
   -> deterministic Neo4j MERGE
@@ -25,7 +25,7 @@ The graph contains only:
 
 Packets are emitted as schema version 3 and retain episode provenance as part of the complete canonical operational evidence. The packet validator also accepts existing schema version 2 packets during migration. Each reusable procedure is a packet section with an `episodes` array containing the complete operational evidence for every episode that observed that procedure. Procedure sections are deduplicated; episode evidence is not. Reconciliation writes each packet and its derived compact `packet-index.json` into one immutable `.packet-generations/<id>/` directory, then atomically switches `.current`.
 
-Coherent readers must resolve `Workspace/expertise/packet/.current` **once** and open both files beneath that resolved immutable directory. Resolving `.current` separately for each file can cross a publication. The top-level `packet.json` and `packet-index.json` symlinks remain compatibility names for consumers that need only one file; independently opening both legacy names is not a coherent-pair interface. Old generations are retained for readers that already resolved one. The launcher and packet-index extension pin one generation per session.
+Coherent readers must resolve `workspace/expertise/packet/.current` **once** and open both files beneath that resolved immutable directory. Resolving `.current` separately for each file can cross a publication. The top-level `packet.json` and `packet-index.json` symlinks remain compatibility names for consumers that need only one file; independently opening both legacy names is not a coherent-pair interface. Old generations are retained for readers that already resolved one. The launcher and packet-index extension pin one generation per session.
 
 `Agent` and `OperationalEpisode` use `group_id=operational-memory-<agent>`. `Procedure` is a shared allowlisted catalog node and has no `group_id`. Ingestion uses unique constraints for `Agent.slug`, `OperationalEpisode.episode_id`, and `Procedure.procedure_key`, plus `MERGE` for both relationships. Repeated ingestion is idempotent, and an episode ID already owned by another agent is rejected.
 

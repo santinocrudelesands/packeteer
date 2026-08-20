@@ -41,7 +41,7 @@ const parameters = {
 
 function agentName(cwd: string): string {
   const workspace = path.basename(cwd);
-  return workspace === "Workspace" ? path.basename(path.dirname(cwd)) : workspace;
+  return workspace === "workspace" ? path.basename(path.dirname(cwd)) : workspace;
 }
 
 function nonEmpty(value: unknown, field: string): asserts value is string {

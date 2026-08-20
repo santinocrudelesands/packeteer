@@ -8,7 +8,7 @@ AGENT="${1:-}"
   exit 2
 }
 TEMPLATE="$ROOT/example_subagents/$AGENT"
-TEMPLATE_WORKSPACE="$TEMPLATE/Workspace"
+TEMPLATE_WORKSPACE="$TEMPLATE/workspace"
 for required in \
   "$TEMPLATE/.pi/agents/research-system.md" \
   "$TEMPLATE/.pi/extensions/gondolin" \
@@ -47,7 +47,7 @@ shift
 PRIMARY_REQUEST=("$@")
 
 # Every session runs from a disposable copy. The guest allocation is the
-# explicitly named Workspace directory; host-side runtime assets stay outside it.
+# explicitly named workspace directory; host-side runtime assets stay outside it.
 mkdir -p "$ROOT/.runtime"
 RUN_ROOT="$(mktemp -d "$ROOT/.runtime/research-agent.${AGENT}.XXXXXXXX")"
 # UUID run identities can be safely carried into v3 mirror provenance.
@@ -58,7 +58,7 @@ import uuid
 if str(uuid.UUID(sys.argv[1])) != sys.argv[1].lower():
     raise SystemExit("PACKETEER_RUN_ID must be a UUID")
 PY
-WORKSPACE="$RUN_ROOT/example_subagents/$AGENT/Workspace"
+WORKSPACE="$RUN_ROOT/example_subagents/$AGENT/workspace"
 STAGED_OUTPUT="$RUN_ROOT/database/$AGENT"
 PERSISTENT_OUTPUT="$ROOT/database/$AGENT/$RUN_ID"
 CANONICAL_OUTBOX="$TEMPLATE_WORKSPACE/expertise/irfs/outbox"

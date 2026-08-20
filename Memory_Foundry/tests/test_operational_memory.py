@@ -43,8 +43,8 @@ MIRROR_EPISODE = {**EPISODE, "provenance": MIRROR_PROVENANCE}
 
 
 def make_agent(root, name, episodes=None):
-    irfs = root / name / "Workspace" / "expertise" / "irfs" / "IRFS.json"
-    packet = root / name / "Workspace" / "expertise" / "packet" / "packet.json"
+    irfs = root / name / "workspace" / "expertise" / "irfs" / "IRFS.json"
+    packet = root / name / "workspace" / "expertise" / "packet" / "packet.json"
     irfs.parent.mkdir(parents=True)
     for directory in ("outbox", "processed", "rejected"):
         (irfs.parent / directory).mkdir()
@@ -58,7 +58,7 @@ def make_agent(root, name, episodes=None):
 
 
 def write_event(root, agent, episode=EPISODE, suffix=".json"):
-    path = root / agent / "Workspace" / "expertise" / "irfs" / "outbox" / f"{episode['episode_id']}{suffix}"
+    path = root / agent / "workspace" / "expertise" / "irfs" / "outbox" / f"{episode['episode_id']}{suffix}"
     schema_version = 3 if "provenance" in episode else 2
     path.write_text(json.dumps({"schema_version": schema_version, "subagent_name": agent, "episode": episode}))
     return path
@@ -213,7 +213,7 @@ class OutboxTests(unittest.TestCase):
             service.process(invalid)
             service.process(valid)
             self.assertEqual([job["episode_id"] for job in service.store.list()], [EPISODE["episode_id"]])
-            report = next((root / "agent-a" / "Workspace" / "expertise" / "irfs" / "rejected").glob("*.rejection.json"))
+            report = next((root / "agent-a" / "workspace" / "expertise" / "irfs" / "rejected").glob("*.rejection.json"))
             rejection = json.loads(report.read_text())
             self.assertEqual(rejection["episode_id"], invalid_episode["episode_id"])
             self.assertEqual(rejection["field"], "category")

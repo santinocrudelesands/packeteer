@@ -232,7 +232,7 @@ def main(argv=None):
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--evaluation-id", required=True)
     parser.add_argument("--manifest", required=True, type=Path)
-    parser.add_argument("--outbox", default=ROOT / "example_subagents/yfinance/Workspace/expertise/irfs/outbox", type=Path)
+    parser.add_argument("--outbox", default=ROOT / "example_subagents/yfinance/workspace/expertise/irfs/outbox", type=Path)
     parser.add_argument("--timeout", type=float,
                         default=float(os.environ.get("YFINANCE_MIRROR_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS)),
                         help="maximum mirror Pi runtime in seconds")

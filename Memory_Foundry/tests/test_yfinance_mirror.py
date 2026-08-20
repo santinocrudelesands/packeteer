@@ -25,7 +25,7 @@ class YfinanceMirrorTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.run = self.root / "database" / "yfinance" / str(uuid.uuid4())
         self.run.mkdir(parents=True)
-        self.outbox = self.root / "agents" / "yfinance" / "Workspace" / "expertise" / "irfs" / "outbox"
+        self.outbox = self.root / "agents" / "yfinance" / "workspace" / "expertise" / "irfs" / "outbox"
         self.outbox.mkdir(parents=True)
         self.run_id = str(uuid.uuid4())
         self.evaluation_id = str(uuid.uuid4())

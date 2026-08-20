@@ -4,7 +4,7 @@ This release includes one research-agent example and one matching evaluator:
 
 ```text
 yfinance/                    research-agent template
-  Workspace/                  guest-visible research workspace
+  workspace/                  guest-visible research workspace
 mirrors/yfinance-mirror/     host-run evaluator template
 ```
 
@@ -28,7 +28,7 @@ Run the example from the repository root:
 bash scripts/research-agent.sh yfinance "Research a market question and save the requested report."
 ```
 
-Each launch copies only the research inputs from `yfinance/` to a disposable `Workspace/` directory. The guest `/workspace` mount is read-only and excludes `.pi` runtime assets; prompts, skills, and extensions are loaded host-side. The staged `database/yfinance/` directory is writable as `/output`. Only files written there are promoted to `database/yfinance/<run-id>/`; temporary scripts, downloads, caches, and workspace files are deleted.
+Each launch copies only the research inputs from `yfinance/` to a disposable `workspace/` directory. The guest `/workspace` mount is read-only and excludes `.pi` runtime assets; prompts, skills, and extensions are loaded host-side. The staged `database/yfinance/` directory is writable as `/output`. Only files written there are promoted to `database/yfinance/<run-id>/`; temporary scripts, downloads, caches, and workspace files are deleted.
 
 After promotion, the host writes `run-manifest.json` and copies `mirrors/yfinance-mirror/` into a separate disposable workspace. The mirror receives only the original request metadata and promoted evidence, not the primary workspace or durable run directory. Its validated judgment is committed under `evaluations/`. A failed judgment can emit one provenance-linked, operational-only lesson through yfinance's IRFS outbox.
 
@@ -39,13 +39,13 @@ A valid research-agent directory contains:
 - `.pi/agents/research-system.md`
 - `.pi/extensions/gondolin/`
 - `.pi/skills/irfs/`
-- `Workspace/expertise/irfs/outbox/`, `processed/`, and `rejected/`
-- `Workspace/expertise/packet/.current`
-- `Workspace/expertise/packet/packet.json` and `packet-index.json`
+- `workspace/expertise/irfs/outbox/`, `processed/`, and `rejected/`
+- `workspace/expertise/packet/.current`
+- `workspace/expertise/packet/packet.json` and `packet-index.json`
 
-The `subagent_name` in operational-memory JSON must match the directory name. Agents write complete events atomically to `Workspace/expertise/irfs/outbox/<episode-id>.json`; the host validates them, reports invalid events under `rejected/`, and moves graph-confirmed events to `processed/`.
+The `subagent_name` in operational-memory JSON must match the directory name. Agents write complete events atomically to `workspace/expertise/irfs/outbox/<episode-id>.json`; the host validates them, reports invalid events under `rejected/`, and moves graph-confirmed events to `processed/`.
 
-Memory packets are immutable generations under `Workspace/expertise/packet/.packet-generations/`. Readers resolve `.current` once and use both packet files from that generation. The top-level packet symlinks are compatibility paths, not a coherent two-file snapshot interface.
+Memory packets are immutable generations under `workspace/expertise/packet/.packet-generations/`. Readers resolve `.current` once and use both packet files from that generation. The top-level packet symlinks are compatibility paths, not a coherent two-file snapshot interface.
 
 ## Filesystem-driven extension
 

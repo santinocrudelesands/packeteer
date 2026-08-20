@@ -18,7 +18,7 @@ class ResearchAgentLauncherTests(unittest.TestCase):
     def test_nonzero_primary_still_promotes_and_mirrors_yfinance(self):
         run_id = str(uuid.uuid4())
         run_dir = ROOT / "database" / "yfinance" / run_id
-        outbox = ROOT / "example_subagents" / "yfinance" / "Workspace" / "expertise" / "irfs" / "outbox"
+        outbox = ROOT / "example_subagents" / "yfinance" / "workspace" / "expertise" / "irfs" / "outbox"
         with tempfile.TemporaryDirectory() as directory:
             tools = Path(directory)
             (tools / "pi").write_text("""#!/usr/bin/env bash
