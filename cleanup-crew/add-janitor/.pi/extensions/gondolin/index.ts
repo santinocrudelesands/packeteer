@@ -1,5 +1,6 @@
 /**
  * Gondolin Tool Routing Example
+ * Modified from pi-mono; upstream MIT notice: THIRD_PARTY_NOTICES.md at repo root.
  *
  * Runs pi's built-in tools inside a local Gondolin micro-VM. The host working
  * directory is mounted at /workspace in the guest. File changes under
